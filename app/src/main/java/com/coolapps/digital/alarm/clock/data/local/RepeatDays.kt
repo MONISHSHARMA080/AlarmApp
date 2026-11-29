@@ -30,6 +30,16 @@ value class RepeatDays(val bits: Int) {
     companion object {
 		private fun bitFor(day: DayOfWeek) = 1 shl (day.value - 1)
 
+		val WEEKDAYS: RepeatDays = RepeatDays(
+			setOf(
+				DayOfWeek.MONDAY,
+				DayOfWeek.TUESDAY,
+				DayOfWeek.WEDNESDAY,
+				DayOfWeek.THURSDAY,
+				DayOfWeek.FRIDAY,
+			).fold(0) { acc, d -> acc or bitFor(d) }
+		)
+
 		fun of(days: Set<DayOfWeek>): RepeatDays? =
 			if (days.isEmpty()) null
 			else RepeatDays(days.fold(0) { acc, d -> acc or bitFor(d) })

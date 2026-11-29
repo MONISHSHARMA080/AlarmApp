@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.coolapps.digital.alarm.clock.R
 import com.coolapps.digital.alarm.clock.data.local.AlarmData
+import com.coolapps.digital.alarm.clock.data.local.RepeatDays
 import com.coolapps.digital.alarm.clock.data.preferences.Settings
 import com.coolapps.digital.alarm.clock.data.preferences.copy
 import com.coolapps.digital.alarm.clock.domain.repository.AlarmRepository
@@ -92,6 +93,7 @@ class WakeUpOnboardingViewModel @Inject constructor(
 			message = context.getString(R.string.onboarding_wakeup_default_alarm_message),
 			sound = null,
 			isReadyToUse = true,
+			repeatDays = RepeatDays.WEEKDAYS,
 		).rollOverIfTimeIntervalPassed()
 
 		if (rolled.getNextAlarmTriggerTime() != null) return rolled
@@ -101,7 +103,7 @@ class WakeUpOnboardingViewModel @Inject constructor(
 			.plusDays(1)
 			.toInstant()
 			.toEpochMilli()
-		return rolled.copy(alarmTime = tomorrowMillis)
+		return rolled.copy(alarmTime = tomorrowMillis).rollOverIfTimeIntervalPassed()
 	}
 
 	fun onNextClicked(currentStep: OnboardingRoute): OnboardingRoute? {
