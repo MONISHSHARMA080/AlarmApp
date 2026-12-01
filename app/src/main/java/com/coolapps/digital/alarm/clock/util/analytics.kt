@@ -7,6 +7,8 @@ import com.coolapps.digital.alarm.clock.BuildConfig
 import com.coolapps.digital.alarm.clock.presentation.logD
 import com.google.android.gms.appset.AppSet
 import com.google.android.gms.appset.AppSetIdInfo
+import com.google.firebase.FirebaseApp
+import com.google.firebase.installations.FirebaseInstallations
 import com.posthog.PersonProfiles
 import com.posthog.PostHog
 import com.posthog.PostHogOnFeatureFlags
@@ -20,6 +22,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 
 object FeatureFlagKeys {
@@ -37,12 +41,6 @@ object FeatureFlagKeys {
 	const val SNOOZE_PREMIUM_ENABLED = "snooze_premium_enabled"
 	const val SOUND_PICKER_PREMIUM_ENABLED = "sound_picker_premium_enabled"
 	const val ALARM_VOLUME_PREMIUM_ENABLED = "alarm_volume_premium_enabled"
-
-	const val PUSH_NOTIFICATION_ENABLED = "push_notification_enabled"
-	const val PUSH_NOTIFICATION_INACTIVE_DAYS = "push_notification_inactive_days"
-	const val PUSH_NOTIFICATION_COOLDOWN_DAYS = "push_notification_cooldown_days"
-	const val PUSH_NOTIFICATION_INTERVAL_HOURS = "push_notification_check_interval_hours"
-	const val PUSH_NOTIFICATION_TIME_SLOT = "push_notification_time_slot"
 }
 
 
@@ -50,8 +48,11 @@ class Analytics(
 		val context: Context,
 	){
 	private var isFeatureFlagsLoaded = false
+	private val prefs by lazy { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
 	companion object {
 		const val POSTHOG_HOST = "https://us.i.posthog.com"
+		private const val PREFS_NAME = "alarm_app_prefs"
+		private const val KEY_PUSH_NOTIFICATIONS_ENABLED = "push_notifications_enabled"
 
 		fun isRunningOnEmulator(): Boolean {
 			return (Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic"))
@@ -94,6 +95,7 @@ class Analytics(
 				host = POSTHOG_HOST,
 			).apply {
 				captureScreenViews = true
+				capturePushNotificationSubscriptions = isPushNotificationsEnabled()
 				personProfiles = PersonProfiles.ALWAYS
 				errorTrackingConfig.autoCapture = true
 				sessionReplayConfig.maskAllTextInputs = false
@@ -193,56 +195,23 @@ class Analytics(
 		)
 	}
 
-	fun getEngagementConfig(): EngagementConfig {
-		if (!isEnabled) {
-			return EngagementConfig(
-				enabled = false,
-				inactiveDays = 3L,
-				checkIntervalHours = 12L,
-				notificationTimeSlot = OfflineNotificationTimeSlot.Night
-			)
+	fun isPushNotificationsEnabled(): Boolean =
+		prefs.getBoolean(KEY_PUSH_NOTIFICATIONS_ENABLED, true)
+
+	fun setPushNotificationsEnabled(enabled: Boolean) {
+		prefs.edit { putBoolean(KEY_PUSH_NOTIFICATIONS_ENABLED, enabled) }
+		if (!isEnabled) return
+
+		if (enabled) {
+			val appId = FirebaseApp.getInstance().options.projectId ?: return
+			FirebaseInstallations.getInstance().id.addOnSuccessListener { fid ->
+				if (fid.isNotBlank() && isPushNotificationsEnabled()) {
+					PostHog.registerPushNotificationToken(fid, appId = appId)
+				}
+			}
+		} else {
+			PostHog.unregisterPushNotificationToken()
 		}
-
-		val enabled =
-			PostHog.isFeatureEnabled(
-				FeatureFlagKeys.PUSH_NOTIFICATION_ENABLED,
-				defaultValue = false
-			)
-
-		val inactiveDays =
-			getIntFeatureFlag(
-				FeatureFlagKeys.PUSH_NOTIFICATION_INACTIVE_DAYS
-			)?.toLong() ?: 3L
-
-		val cooldownDays =
-			getIntFeatureFlag(
-				FeatureFlagKeys.PUSH_NOTIFICATION_COOLDOWN_DAYS
-			)?.toLong() ?: 7L
-
-		val checkIntervalHours =
-			getIntFeatureFlag(
-				FeatureFlagKeys.PUSH_NOTIFICATION_INTERVAL_HOURS
-			)?.toLong() ?: 12L
-
-		val slot =
-			getIntFeatureFlag(
-				FeatureFlagKeys.PUSH_NOTIFICATION_TIME_SLOT
-			)?: 3
-
-
-		val timeSlot = when(slot){
-			1-> OfflineNotificationTimeSlot.Morning
-			2-> OfflineNotificationTimeSlot.Evening
-			else-> OfflineNotificationTimeSlot.Night
-		}
-
-		return EngagementConfig(
-			enabled = enabled,
-			inactiveDays = inactiveDays,
-//			cooldownDays = cooldownDays,
-			checkIntervalHours = checkIntervalHours,
-			notificationTimeSlot = timeSlot
-		)
 	}
 
 	fun captureEvent(event: String, properties: Map<String, Any>): Unit {
@@ -271,10 +240,15 @@ class Analytics(
 
 	fun setFcmToken(fid: String) {
 		if (!isEnabled) return
+		if (isPushNotificationsEnabled()) {
+			FirebaseApp.getInstance().options.projectId?.let { appId ->
+				PostHog.registerPushNotificationToken(fid, appId = appId)
+			}
+		}
 		PostHog.capture(
 			event = "fcm_token_updated",
 			properties = mapOf("fcm_token" to fid),
-			userProperties = mapOf("fcm_token" to fid) // maps to $set under the hood
+			userProperties = mapOf("fcm_token" to fid)
 		)
 	}
 
@@ -290,8 +264,6 @@ class Analytics(
 
 		 if (!isEnabled) return
 
-		 val prefs = context.getSharedPreferences("alarm_app_prefs", Context.MODE_PRIVATE)
-
 		 AppSet.getClient(context).appSetIdInfo.addOnCompleteListener { task ->
 			 val info = if (task.isSuccessful) task.result else null
 
@@ -302,9 +274,13 @@ class Analytics(
 					 prefs.edit { putString("anonymous_user_id", newId) }
 				 }
 
+			 val baseProps = mapOf(
+				 "app_language" to Locale.getDefault().language,
+				 "timezone" to TimeZone.getDefault().id,
+			 )
 			 PostHog.identify(
 				 distinctId = id,
-				 userProperties = if (info != null) mapOf(
+				 userProperties = baseProps + if (info != null) mapOf(
 					 "app_set_id_scope" to if (info.scope == AppSetIdInfo.SCOPE_APP) "app" else "developer",
 					 "id_source" to "app_set_id"
 				 ) else mapOf("id_source" to "uuid_fallback")

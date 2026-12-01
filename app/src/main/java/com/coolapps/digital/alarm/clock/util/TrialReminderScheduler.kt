@@ -20,7 +20,7 @@ import com.revenuecat.purchases.PeriodType
  * notifies on the 6th day, a 5-minute trial at the 4th minute.
  *
  * This is a plain object (not Hilt-managed) — call methods directly
- * with a Context, same pattern as [com.coolapps.digital.alarm.clock.util.OfflineNotificationScheduler].
+ * with a Context.
  */
 object TrialReminderScheduler {
 

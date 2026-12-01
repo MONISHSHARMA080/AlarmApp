@@ -15,7 +15,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.coolapps.digital.alarm.clock.presentation.navigation.NavigationStack
 import com.coolapps.digital.alarm.clock.presentation.navigation.NavigationViewModel
 import com.coolapps.digital.alarm.clock.presentation.navigation.Screen
-import com.coolapps.digital.alarm.clock.data.background.EngagementScheduler
+import androidx.work.WorkManager
+import com.posthog.android.PostHogAndroid
 import com.coolapps.digital.alarm.clock.util.Analytics
 import com.coolapps.digital.alarm.clock.util.InAppReviewController
 import com.coolapps.digital.alarm.clock.util.NotificationHandler
@@ -42,7 +43,7 @@ class MainActivity : ComponentActivity() {
 
 		coroutineScope.launch(Dispatchers.Main) {
 			notificationHandler.createNotificationChannels()
-			EngagementScheduler.ensureScheduled(this@MainActivity, analytics.getEngagementConfig())
+			WorkManager.getInstance(this@MainActivity).cancelUniqueWork("engagement-worker")
 		}
 
 		try {
@@ -73,6 +74,9 @@ class MainActivity : ComponentActivity() {
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)
 		setIntent(intent)
+		if (analytics.isEnabled) {
+			PostHogAndroid.capturePushNotificationOpened(intent)
+		}
 	}
 
 	fun parseDeepLinkIntent(intent: Intent?): Screen? {

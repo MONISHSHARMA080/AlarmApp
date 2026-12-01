@@ -28,6 +28,7 @@ class FirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
+        if (!analytics.isPushNotificationsEnabled()) return
 
         val title = remoteMessage.notification?.title
             ?: remoteMessage.data["title"]

@@ -6,7 +6,9 @@ import com.coolapps.digital.alarm.clock.data.billing.EntitlementManager
 import com.coolapps.digital.alarm.clock.util.Analytics
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jakarta.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -17,6 +19,14 @@ class SettingsViewModel @Inject constructor(
 )  : ViewModel() {
 
 	val isPremium: StateFlow<Boolean> = entitlementManager.isPremium
+
+	private val _pushNotificationsEnabled = MutableStateFlow(analytics.isPushNotificationsEnabled())
+	val pushNotificationsEnabled: StateFlow<Boolean> = _pushNotificationsEnabled.asStateFlow()
+
+	fun setPushNotificationsEnabled(enabled: Boolean) {
+		_pushNotificationsEnabled.value = enabled
+		analytics.setPushNotificationsEnabled(enabled)
+	}
 
 	fun submitFeedback(feedback: String): Unit {
 		viewModelScope.launch {

@@ -79,6 +79,9 @@
     <!-- Settings Screen -->
     <string name="settings_title">Settings</string>
     <string name="settings_back_desc">Back</string>
+    <string name="settings_section_notifications">Notifications</string>
+    <string name="settings_push_notifications_title">Updates &amp; reminders</string>
+    <string name="settings_push_notifications_subtitle">Receive occasional tips and reminders</string>
     <string name="settings_section_premium">Premium</string>
     <string name="settings_premium_active">Premium Active</string>
     <string name="settings_premium_go_pro">Go Pro</string>
@@ -276,31 +279,6 @@
     <string name="paywall_period_year">year</string>
     <string name="paywall_period_years">years</string>
     <string name="paywall_period_unknown">period</string>
-
-    <!-- Offline Engagement / Push Notifications -->
-    <!-- Morning -->
-    <string name="offline_notification_morning_title_1">Good Morning</string>
-    <string name="offline_notification_morning_msg_1">Get an alarm every 5 min to be on time</string>
-    <string name="offline_notification_morning_title_2">Morning routine check</string>
-    <string name="offline_notification_morning_msg_2">Don\'t let snoozing slow you down. Make sure your intervals are active.</string>
-    <string name="offline_notification_morning_title_3">Good morning!</string>
-    <string name="offline_notification_morning_msg_3">A productive day starts with timely alarms. Plan your morning.</string>
-    <string name="offline_notification_morning_title_4">Start your day right</string>
-    <string name="offline_notification_morning_msg_4">Get an alarm every 5 min to be on time.</string>
-
-    <!-- Evening -->
-    <string name="offline_notification_evening_title_1">Evening wind-down</string>
-    <string name="offline_notification_evening_msg_1">Getting ready for tomorrow? Set up your wake-up intervals before you relax.</string>
-    <string name="offline_notification_evening_title_2">Plan ahead tonight</string>
-    <string name="offline_notification_evening_msg_2">Avoid the morning rush by setting your alarms ahead of time.</string>
-    <string name="offline_notification_evening_title_5">Reminder</string>
-    <string name="offline_notification_evening_msg_5">Set your alarms tonight so you can wake up stress-free.</string>
-
-    <!-- Night -->
-    <string name="offline_notification_night_title_1">Reminder</string>
-    <string name="offline_notification_night_msg_1">schedule alarm for tomorrow morning.</string>
-    <string name="offline_notification_night_title_2">Reminder</string>
-    <string name="offline_notification_night_msg_2">Make sure your alarms are active</string>
 
     <!-- Trial Reminder -->
     <string name="trial_reminder_title">Trial reminder</string>
