@@ -12,18 +12,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.work.WorkManager
+import androidx.work.await
 import com.coolapps.digital.alarm.clock.presentation.navigation.NavigationStack
 import com.coolapps.digital.alarm.clock.presentation.navigation.NavigationViewModel
 import com.coolapps.digital.alarm.clock.presentation.navigation.Screen
-import androidx.work.WorkManager
-import com.posthog.android.PostHogAndroid
 import com.coolapps.digital.alarm.clock.util.Analytics
 import com.coolapps.digital.alarm.clock.util.InAppReviewController
 import com.coolapps.digital.alarm.clock.util.NotificationHandler
+import com.posthog.android.PostHogAndroid
 import dagger.hilt.android.AndroidEntryPoint
 import jakarta.inject.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -33,7 +33,6 @@ class MainActivity : ComponentActivity() {
 	@Inject lateinit var analytics: Analytics
 	@Inject lateinit var notificationHandler: NotificationHandler
 	@Inject lateinit var inAppReviewController: InAppReviewController
-	private val coroutineScope = CoroutineScope(Dispatchers.Main)
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		val splashScreen = installSplashScreen()
@@ -41,9 +40,11 @@ class MainActivity : ComponentActivity() {
 		splashScreen.setKeepOnScreenCondition { navViewModel.isFirstLaunch.value == null }
 		val deepLinkScreen: Screen? = parseDeepLinkIntent(intent)
 
-		coroutineScope.launch(Dispatchers.Main) {
+		lifecycleScope.launch {
 			notificationHandler.createNotificationChannels()
-			WorkManager.getInstance(this@MainActivity).cancelUniqueWork("engagement-worker")
+			WorkManager.getInstance(applicationContext)
+				.cancelUniqueWork("engagement-worker")
+				.await()
 		}
 
 		try {
