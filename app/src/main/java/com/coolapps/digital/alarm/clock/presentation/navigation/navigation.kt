@@ -129,8 +129,8 @@ import com.revenuecat.purchases.ui.revenuecatui.customercenter.CustomerCenter
 					entry<Screen.OnboardingScreen> {
 						WakeUpOnboardingScreen(
 							onOnboardingFinished = {
-								triggerOnboardingReview = true
 								if (deepLinkScreen != null) {
+									triggerOnboardingReview = true
 									popBackStack()
 								}
 							}

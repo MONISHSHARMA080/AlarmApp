@@ -18,6 +18,7 @@ fun launchInAppReviewFlow(
 	val manager = ReviewManagerFactory.create(activity)
 	manager.requestReviewFlow().addOnCompleteListener { task ->
 		if (task.isSuccessful) {
+			if (activity.isFinishing || activity.isDestroyed) return@addOnCompleteListener
 			manager.launchReviewFlow(activity, task.result)
 				.addOnCompleteListener { onComplete(task) }
 		} else {
