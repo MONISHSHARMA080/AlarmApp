@@ -19,6 +19,8 @@
 ## Commands
 
 - Build: `./gradlew :app:assembleDebug`
+- Static analysis / anti-slop lint (Detekt 2 + ktlint + Compose Rules, full type resolution): `./gradlew :app:detektDebug` (add `--auto-correct` to auto-fix formatting)
+- Android Lint: `./gradlew :app:lintDebug`
 - Unit tests (Robolectric, no device required): `./gradlew test` for alarmController change only, dont run test for the ui changes just see if the code compiles
 - `-PskipPostHog=true` blanks the PostHog build-config key (used for the CI baseline-profile job); PostHog is a no-op in non-release variants regardless.
 
