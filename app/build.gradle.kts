@@ -13,6 +13,7 @@ plugins {
 	id("com.google.protobuf") version "0.10.1"
     id("com.google.dagger.hilt.android")
 	id("androidx.room3")
+	alias(libs.plugins.detekt)
 }
 
 if (file("google-services.json").exists()) {
@@ -159,6 +160,51 @@ fun Project.configureAndroid() {
 
             }
         }
+        lint {
+            abortOnError = true
+            checkDependencies = false
+            checkGeneratedSources = false
+            warningsAsErrors = false
+            val lintBaselineFile = file("lint-baseline.xml")
+            if (lintBaselineFile.exists() || project.findProperty("createLintBaseline") == "true") {
+                baseline = lintBaselineFile
+            }
+            error += setOf(
+                "MissingPermission",
+                "NewApi",
+                "InlinedApi",
+                "UnusedResources",
+                "HardcodedText",
+                "UseKtx",
+                "Recycle",
+                "CommitPrefEdits",
+                "ApplySharedPref",
+                "StaticFieldLeak",
+                "HandlerLeak",
+                "Wakelock",
+                "WakelockTimeout",
+                "ExactAlarm",
+                "ScheduleExactAlarm",
+                "StateFlowValueCalledInComposition",
+                "CoroutineCreationDuringComposition",
+                "FlowOperatorInvokedInComposition",
+                "RememberReturnType",
+                "ProduceStateDoesNotAssignValue",
+                "LaunchedEffectKey",
+                "UnusedMaterial3ScaffoldPaddingParameter",
+                "AutoboxingStateCreation",
+                "AutoboxingStateValueProperty",
+                "FrequentChangedStateReadInComposition",
+                "ModifierFactoryReturnType",
+                "ModifierFactoryExtensionFunction",
+                "ModifierNodeInspectableProperties",
+                "MutableCollectionMutableState",
+                "UnrememberedMutableState",
+                "ComposableNaming",
+                "ComposableDestinationInComposeScope",
+                "ComposableNavGraphInComposeScope",
+            )
+        }
     }
 }
 
@@ -283,4 +329,16 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
     androidTestImplementation(libs.androidx.uiautomator.v240alpha05)
+
+    detektPlugins(libs.detekt.rules.ktlint.wrapper)
+    detektPlugins(libs.compose.rules.detekt)
+}
+
+detekt {
+    parallel.set(true)
+    buildUponDefaultConfig.set(true)
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    baseline.set(rootProject.file("config/detekt/baseline.xml"))
+    basePath.set(rootDir)
+    failOnSeverity.set(dev.detekt.gradle.extensions.FailOnSeverity.Error)
 }
