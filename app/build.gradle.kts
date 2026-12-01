@@ -165,7 +165,10 @@ fun Project.configureAndroid() {
             checkDependencies = false
             checkGeneratedSources = false
             warningsAsErrors = false
-            baseline = file("lint-baseline.xml")
+            val lintBaselineFile = file("lint-baseline.xml")
+            if (lintBaselineFile.exists() || project.findProperty("createLintBaseline") == "true") {
+                baseline = lintBaselineFile
+            }
             error += setOf(
                 "MissingPermission",
                 "NewApi",
