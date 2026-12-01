@@ -1,7 +1,9 @@
 package com.coolapps.digital.alarm.clock.presentation.settings
 
 import android.content.Context
+import android.app.NotificationManager
 import android.content.Intent
+import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -47,12 +50,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,6 +81,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.coolapps.digital.alarm.clock.R
 import com.coolapps.digital.alarm.clock.data.paywall.PaywallTriggerType
 import com.coolapps.digital.alarm.clock.presentation.logD
+import com.coolapps.digital.alarm.clock.util.NotificationChannelType
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -88,7 +93,8 @@ fun SettingsScreen(
 	var feedbackText by rememberSaveable { mutableStateOf("") }
 
 	val settingsViewModel: SettingsViewModel = hiltViewModel()
-	val isPro by settingsViewModel.isPremium.collectAsState()
+	val isPro by settingsViewModel.isPremium.collectAsStateWithLifecycle()
+	val pushNotificationsEnabled by settingsViewModel.pushNotificationsEnabled.collectAsStateWithLifecycle()
 	val context = LocalContext.current
 	val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -220,6 +226,31 @@ fun SettingsScreen(
 //						)
 //					}
 //				}
+
+				item {
+					SettingsSection(
+						title = stringResource(R.string.settings_section_notifications)
+					) {
+						SettingsListItem(
+							icon = Icons.Outlined.Notifications,
+							title = stringResource(R.string.settings_push_notifications_title),
+							subtitle = stringResource(R.string.settings_push_notifications_subtitle),
+							onClick = {
+								val nextEnabled = !pushNotificationsEnabled
+								settingsViewModel.setPushNotificationsEnabled(nextEnabled)
+								if (nextEnabled && isPushChannelBlocked(context)) {
+									openPushNotificationChannelSettings(context)
+								}
+							},
+							trailing = {
+								Switch(
+									checked = pushNotificationsEnabled,
+									onCheckedChange = null
+								)
+							}
+						)
+					}
+				}
 
 				// ---------------------------------------------------------
 				// FEEDBACK
@@ -466,6 +497,21 @@ fun SettingsScreen(
 	}
 }
 
+
+private fun isPushChannelBlocked(context: Context): Boolean {
+	val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+	if (!manager.areNotificationsEnabled()) return true
+	val channel = manager.getNotificationChannel(NotificationChannelType.PushNotification.channelId)
+	return channel?.importance == NotificationManager.IMPORTANCE_NONE
+}
+
+private fun openPushNotificationChannelSettings(context: Context) {
+	val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+		putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+		putExtra(Settings.EXTRA_CHANNEL_ID, NotificationChannelType.PushNotification.channelId)
+	}
+	context.startActivity(intent)
+}
 
 private fun openPlayStore(context: Context) {
 	val packageName = context.packageName

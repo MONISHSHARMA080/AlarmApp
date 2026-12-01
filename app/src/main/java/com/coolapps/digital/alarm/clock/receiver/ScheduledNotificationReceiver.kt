@@ -9,7 +9,6 @@ import com.coolapps.digital.alarm.clock.presentation.navigation.Screen
 import com.coolapps.digital.alarm.clock.util.Analytics
 import com.coolapps.digital.alarm.clock.util.NotificationChannelType
 import com.coolapps.digital.alarm.clock.util.NotificationHandler
-import com.coolapps.digital.alarm.clock.util.OfflineNotificationTimeSlot
 import dagger.hilt.android.AndroidEntryPoint
 import jakarta.inject.Inject
 
@@ -25,7 +24,6 @@ class ScheduledNotificationReceiver : BroadcastReceiver() {
 	override fun onReceive(context: Context, intent: Intent) {
 		when (intent.action) {
 			ACTION_TRIAL_REMINDER -> handleTrialReminder(context)
-			ACTION_SHOW_OFFLINE_NOTIFICATION -> handleOfflinePush(context, intent)
 		}
 	}
 
@@ -48,60 +46,7 @@ class ScheduledNotificationReceiver : BroadcastReceiver() {
 		)
 	}
 
-	private fun handleOfflinePush(context: Context, intent: Intent) {
-		val slotName = intent.getStringExtra(EXTRA_SLOT_NAME)
-		val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
-
-		val slot = OfflineNotificationTimeSlot.fromSlotName(slotName)
-		val content = if (notificationId in 1..slot.notifications.size) {
-			slot.getNotificationById(notificationId)
-		} else {
-			slot.getRandomNotification()
-		}
-
-		val title = context.getString(content.titleRes)
-		val message = context.getString(content.messageRes)
-
-		val notification = notificationHandler.build(
-			notificationChannel = NotificationChannelType.PushNotification,
-			notificationTitle = title,
-			notificationText = message,
-		)
-
-		notificationHandler.show(notification)
-
-		analytics.captureEvent(
-			"push_notification_displayed",
-			mapOf(
-				"slot" to slot.slotName,
-				"title" to title,
-				"message" to message,
-				"source" to "ScheduledNotificationReceiver"
-			)
-		)
-	}
-
 	companion object {
 		const val ACTION_TRIAL_REMINDER = "com.coolapps.digital.alarm.clock.ACTION_TRIAL_REMINDER"
-		const val ACTION_SHOW_OFFLINE_NOTIFICATION = "com.coolapps.digital.alarm.clock.ACTION_SHOW_OFFLINE_NOTIFICATION"
-		
-		const val EXTRA_SLOT_NAME = "extra_slot_name"
-		const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
-
-		fun createOfflinePushIntent(
-			context: Context,
-			slot: OfflineNotificationTimeSlot? = null,
-			notificationId: Int? = null,
-		): Intent {
-			return Intent(context, ScheduledNotificationReceiver::class.java).apply {
-				action = ACTION_SHOW_OFFLINE_NOTIFICATION
-				if (slot != null) {
-					putExtra(EXTRA_SLOT_NAME, slot.slotName)
-				}
-				if (notificationId != null) {
-					putExtra(EXTRA_NOTIFICATION_ID, notificationId)
-				}
-			}
-		}
 	}
 }

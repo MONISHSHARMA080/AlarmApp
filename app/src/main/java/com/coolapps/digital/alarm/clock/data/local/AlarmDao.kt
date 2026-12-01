@@ -54,21 +54,4 @@ interface AlarmDao {
 	@Query("DELETE  FROM AlarmData")
 	suspend fun deleteAllAlarmsFromDb()
 
-	@Query("""
-        SELECT *
-        FROM AlarmData
-        WHERE is_ready_to_use = 1
-          AND alarmTime > :now
-        ORDER BY alarmTime ASC
-        LIMIT 1
-    """)
-	suspend fun getNextUpcomingAlarm(now: Long): AlarmData?
-
-	@Query("""
-        SELECT MAX(alarmTime)
-        FROM AlarmData
-        WHERE is_ready_to_use = 0
-          AND alarmTime <= :now
-    """)
-	suspend fun getLastCompletedAlarmTime(now: Long): Long?
 }

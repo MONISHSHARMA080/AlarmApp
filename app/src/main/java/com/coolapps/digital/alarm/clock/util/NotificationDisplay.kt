@@ -83,9 +83,9 @@ enum class NotificationChannelType(
 	),
 	PushNotification(
 		channelId = "push_notification",
-		channelName = "General",
+		channelName = "Updates & Reminders",
 		importance = NotificationManager.IMPORTANCE_DEFAULT,
-		description = "Updates related to the app"
+		description = "Updates and re-engagement reminders from the app"
 	),
 	Engagement(
 		channelId = "engagement_channel",
