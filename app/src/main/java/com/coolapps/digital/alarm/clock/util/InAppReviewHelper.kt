@@ -30,7 +30,6 @@ suspend fun recordInAppReviewResult(
 	task: Task<ReviewInfo>,
 	analytics: Analytics,
 	dataStore: DataStore<Settings>,
-	triggerSource: String? = null,
 ) {
 	val isSuccessful = task.isSuccessful
 	val reviewException = task.exception as? ReviewException
@@ -44,20 +43,19 @@ suspend fun recordInAppReviewResult(
 
 	logD("review flow completed, success=$isSuccessful, error_code=$errorCode, left_state_unchanged/isTransientFailure =$isTransientFailure")
 
-	val properties = buildMap<String, Any> {
-		put("success", isSuccessful)
-		put("error_code", errorCode)
-		put("error_message", message)
-		put("left_state_unchanged", isTransientFailure)
-		put("status_code", statusCode)
-		put("stack_trace", stackTrace)
-		put("cause", cause)
-		put("status", status)
-		if (triggerSource != null) {
-			put("trigger_source", triggerSource)
-		}
-	}
-	analytics.captureEvent("in_app_review_shown", properties)
+	analytics.captureEvent(
+		"in_app_review_shown",
+		mapOf(
+			"success" to isSuccessful,
+			"error_code" to errorCode,
+			"error_message" to message,
+			"left_state_unchanged" to isTransientFailure,
+			"status_code" to statusCode,
+			"stack_trace" to stackTrace,
+			"cause" to cause,
+			"status" to status,
+		),
+	)
 
 	if (!isTransientFailure) {
 		dataStore.updateData {

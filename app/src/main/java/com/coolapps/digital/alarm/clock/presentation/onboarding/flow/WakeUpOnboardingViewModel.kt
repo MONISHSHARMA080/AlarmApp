@@ -45,7 +45,6 @@ class WakeUpOnboardingViewModel @Inject constructor(
 
 	private val _displayState = MutableStateFlow(WakeUpOnboardingUiState())
 	private var hasTriggeredReview = false
-	private var reviewTriggerSource: String? = null
 
 	val displayState: StateFlow<WakeUpOnboardingUiState> = combine(
 		_displayState,
@@ -79,7 +78,7 @@ class WakeUpOnboardingViewModel @Inject constructor(
 
 	fun onAlarmSaved(alarm: AlarmData) {
 		_displayState.update { it.copy(savedAlarmId = alarm.id, alarmData = alarm) }
-		maybeTriggerReview(OnboardingReviewTrigger.AFTER_ALARM_SET, "onboarding_alarm_set")
+		maybeTriggerReview(OnboardingReviewTrigger.AFTER_ALARM_SET)
 	}
 
 	fun resolveEditorMode(): AlarmEditorMode {
@@ -129,7 +128,7 @@ class WakeUpOnboardingViewModel @Inject constructor(
 					"minute" to currentState.wakeUpMinute,
 				),
 			)
-			maybeTriggerReview(OnboardingReviewTrigger.AFTER_WAKE_UP_TIME, "onboarding_wake_up_time")
+			maybeTriggerReview(OnboardingReviewTrigger.AFTER_WAKE_UP_TIME)
 		}
 
 		return when (currentStep) {
@@ -146,25 +145,18 @@ class WakeUpOnboardingViewModel @Inject constructor(
 
 	fun onInAppReviewConsumed(task: Task<ReviewInfo>) {
 		_displayState.update { it.copy(showReviewUi = false) }
-		val source = reviewTriggerSource
 		viewModelScope.launch {
 			withContext(NonCancellable) {
-				recordInAppReviewResult(
-					task = task,
-					analytics = analytics,
-					dataStore = settingsDataStore,
-					triggerSource = source,
-				)
+				recordInAppReviewResult(task, analytics, settingsDataStore)
 			}
 		}
 	}
 
-	private fun maybeTriggerReview(expectedTrigger: OnboardingReviewTrigger, source: String) {
+	private fun maybeTriggerReview(expectedTrigger: OnboardingReviewTrigger) {
 		if (hasTriggeredReview) return
 		val trigger = analytics.featureFlagsData.value?.onboardingReviewTrigger ?: return
 		if (trigger != expectedTrigger) return
 		hasTriggeredReview = true
-		reviewTriggerSource = source
 		viewModelScope.launch {
 			if (settingsDataStore.data.first().lastReviewAttemptedAt == 0L) {
 				_displayState.update { it.copy(showReviewUi = true) }

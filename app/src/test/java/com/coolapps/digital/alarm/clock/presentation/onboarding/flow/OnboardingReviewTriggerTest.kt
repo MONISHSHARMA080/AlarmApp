@@ -107,31 +107,23 @@ class OnboardingReviewTriggerTest {
 		)
 	}
 
-	@Test
-	fun `fromFlagValue maps 0-3 and unknown values to expected enum`() {
-		assertThat(OnboardingReviewTrigger.fromFlagValue(0)).isEqualTo(OnboardingReviewTrigger.OFF)
-		assertThat(OnboardingReviewTrigger.fromFlagValue(1)).isEqualTo(OnboardingReviewTrigger.AFTER_WAKE_UP_TIME)
-		assertThat(OnboardingReviewTrigger.fromFlagValue(2)).isEqualTo(OnboardingReviewTrigger.AFTER_ALARM_SET)
-		assertThat(OnboardingReviewTrigger.fromFlagValue(3)).isEqualTo(OnboardingReviewTrigger.AFTER_ONBOARDING)
-		assertThat(OnboardingReviewTrigger.fromFlagValue(null)).isEqualTo(OnboardingReviewTrigger.OFF)
-		assertThat(OnboardingReviewTrigger.fromFlagValue(99)).isEqualTo(OnboardingReviewTrigger.OFF)
-	}
+	private fun testAlarm() = AlarmData(
+		id = 1,
+		alarmTime = 1_000L,
+		message = "Wake up",
+		sound = null,
+		isReadyToUse = true,
+	)
 
 	@Test
-	fun `flag 0 never triggers review during onboarding or completion`() = runTest {
+	fun `flag OFF never triggers review during onboarding or completion`() = runTest {
 		val onboardingVm = createOnboardingViewModel(OnboardingReviewTrigger.OFF)
 		val homeVm = createHomeViewModel(OnboardingReviewTrigger.OFF)
 		val j1 = backgroundScope.launch(testDispatcher) { onboardingVm.displayState.collect {} }
 		val j2 = backgroundScope.launch(testDispatcher) { homeVm.alarmControllerUi.collect {} }
 
 		onboardingVm.onNextClicked(OnboardingRoute.WakeUpTime)
-		onboardingVm.onAlarmSaved(AlarmData(
-			id = 1,
-			alarmTime = 1_000L,
-			message = "Wake up",
-			sound = null,
-			isReadyToUse = true,
-		))
+		onboardingVm.onAlarmSaved(testAlarm())
 		homeVm.onOnboardingCompleted()
 
 		assertThat(onboardingVm.displayState.value.showReviewUi).isFalse()
@@ -141,17 +133,11 @@ class OnboardingReviewTriggerTest {
 	}
 
 	@Test
-	fun `flag 1 triggers review only after wake up time submitted`() = runTest {
+	fun `flag AFTER_WAKE_UP_TIME triggers review only after wake up time submitted`() = runTest {
 		val vm = createOnboardingViewModel(OnboardingReviewTrigger.AFTER_WAKE_UP_TIME)
 		val job = backgroundScope.launch(testDispatcher) { vm.displayState.collect {} }
 
-		vm.onAlarmSaved(AlarmData(
-			id = 1,
-			alarmTime = 1_000L,
-			message = "Wake up",
-			sound = null,
-			isReadyToUse = true,
-		))
+		vm.onAlarmSaved(testAlarm())
 		assertThat(vm.displayState.value.showReviewUi).isFalse()
 
 		vm.onNextClicked(OnboardingRoute.WakeUpTime)
@@ -160,26 +146,20 @@ class OnboardingReviewTriggerTest {
 	}
 
 	@Test
-	fun `flag 2 triggers review only after alarm is saved`() = runTest {
+	fun `flag AFTER_ALARM_SET triggers review only after alarm is saved`() = runTest {
 		val vm = createOnboardingViewModel(OnboardingReviewTrigger.AFTER_ALARM_SET)
 		val job = backgroundScope.launch(testDispatcher) { vm.displayState.collect {} }
 
 		vm.onNextClicked(OnboardingRoute.WakeUpTime)
 		assertThat(vm.displayState.value.showReviewUi).isFalse()
 
-		vm.onAlarmSaved(AlarmData(
-			id = 1,
-			alarmTime = 1_000L,
-			message = "Wake up",
-			sound = null,
-			isReadyToUse = true,
-		))
+		vm.onAlarmSaved(testAlarm())
 		assertThat(vm.displayState.value.showReviewUi).isTrue()
 		job.cancel()
 	}
 
 	@Test
-	fun `flag 3 triggers review on home after onboarding completed`() = runTest {
+	fun `flag AFTER_ONBOARDING triggers review on home after onboarding completed`() = runTest {
 		val dataStore = createDataStore()
 		val onboardingVm = createOnboardingViewModel(OnboardingReviewTrigger.AFTER_ONBOARDING, dataStore)
 		val homeVm = createHomeViewModel(OnboardingReviewTrigger.AFTER_ONBOARDING, dataStore)
@@ -187,13 +167,7 @@ class OnboardingReviewTriggerTest {
 		val j2 = backgroundScope.launch(testDispatcher) { homeVm.alarmControllerUi.collect {} }
 
 		onboardingVm.onNextClicked(OnboardingRoute.WakeUpTime)
-		onboardingVm.onAlarmSaved(AlarmData(
-			id = 1,
-			alarmTime = 1_000L,
-			message = "Wake up",
-			sound = null,
-			isReadyToUse = true,
-		))
+		onboardingVm.onAlarmSaved(testAlarm())
 		assertThat(onboardingVm.displayState.value.showReviewUi).isFalse()
 
 		homeVm.onOnboardingCompleted()

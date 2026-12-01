@@ -136,7 +136,7 @@ class Analytics(
 		return when (val payload = value.payload) {
 			is Number -> payload.toInt()   // remote config numbers come back as Double from JSON
 			is String -> payload.toIntOrNull()
-			else -> null
+			else -> if (value.enabled) value.variant?.toIntOrNull() else null
 		}
 	}
 
@@ -157,9 +157,12 @@ class Analytics(
 		val isSnoozePremium = PostHog.isFeatureEnabled(FeatureFlagKeys.SNOOZE_PREMIUM_ENABLED, defaultValue = false)
 		val isSoundPickerPremium = PostHog.isFeatureEnabled(FeatureFlagKeys.SOUND_PICKER_PREMIUM_ENABLED, defaultValue = false)
 		val isCustomAlarmVolumePremium = PostHog.isFeatureEnabled(FeatureFlagKeys.ALARM_VOLUME_PREMIUM_ENABLED, defaultValue = false)
-		val onboardingReviewTrigger = OnboardingReviewTrigger.fromFlagValue(
-			getIntFeatureFlag(FeatureFlagKeys.ONBOARDING_IN_APP_REVIEW_TRIGGER)
-		)
+		val onboardingReviewTrigger = when (getIntFeatureFlag(FeatureFlagKeys.ONBOARDING_IN_APP_REVIEW_TRIGGER)) {
+			1 -> OnboardingReviewTrigger.AFTER_WAKE_UP_TIME
+			2 -> OnboardingReviewTrigger.AFTER_ALARM_SET
+			3 -> OnboardingReviewTrigger.AFTER_ONBOARDING
+			else -> OnboardingReviewTrigger.OFF
+		}
 
 		logD("loading feature flags from PostHog: reviewEnabled=$enabled, onboardingReviewTrigger=$onboardingReviewTrigger, minAlarms=$minAlarms, reviewCooldownDays=$cooldownDays, minDaysSinceInstall=$minDaysSinceInstall, feedbackEnabled=$feedbackEnabled, feedbackStartDay=$feedbackStartDay, feedbackCooldownDays=$feedbackCooldownDays, hardPaywall=$isHardPaywall, weeklyRepeatPremium=$isWeeklyRepeatPremium, snoozePremium=$isSnoozePremium, soundPickerPremium=$isSoundPickerPremium, customAlarmVolumePremium=$isCustomAlarmVolumePremium")
 		if (minAlarms == null || cooldownDays == null || minDaysSinceInstall == null) {

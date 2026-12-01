@@ -47,7 +47,6 @@ class AlarmContainerViewModel @Inject constructor(
 	private val feedbackEligibilityChecker = FeedbackPromptEligibilityChecker()
 	private val _showReviewUi = MutableStateFlow(false)
 	private val _feedbackPrompt = MutableStateFlow(InAppFeedbackPromptUiState())
-	private var reviewTriggerSource: String? = null
 
 	val alarmControllerUi: StateFlow<AlarmContainerUiState> = combine(
 		dataStore.data,
@@ -86,7 +85,6 @@ class AlarmContainerViewModel @Inject constructor(
 				)
 				logD("checked review prompt eligibility: $res")
 				if (res is InAppReviewEligibilityChecker.Result.Eligible) {
-					reviewTriggerSource = "home_alarm_created"
 					_showReviewUi.value = true
 					return@launch
 				}
@@ -110,23 +108,15 @@ class AlarmContainerViewModel @Inject constructor(
 			val featureFlags = analytics.featureFlagsData.value ?: return@launch
 			if (featureFlags.onboardingReviewTrigger != OnboardingReviewTrigger.AFTER_ONBOARDING) return@launch
 			if (dataStore.data.first().lastReviewAttemptedAt == 0L) {
-				reviewTriggerSource = "onboarding_completed"
 				_showReviewUi.value = true
 			}
 		}
 	}
 
 	fun setInAppReviewConsumed(task: Task<ReviewInfo>) {
-		val source = reviewTriggerSource
-		reviewTriggerSource = null
 		viewModelScope.launch {
 			_showReviewUi.value = false
-			recordInAppReviewResult(
-				task = task,
-				analytics = analytics,
-				dataStore = dataStore,
-				triggerSource = source,
-			)
+			recordInAppReviewResult(task, analytics, dataStore)
 		}
 	}
 

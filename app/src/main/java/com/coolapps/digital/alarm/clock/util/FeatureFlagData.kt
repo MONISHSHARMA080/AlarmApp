@@ -1,15 +1,10 @@
 package com.coolapps.digital.alarm.clock.util
 
-enum class OnboardingReviewTrigger(val flagValue: Int) {
-	OFF(0),
-	AFTER_WAKE_UP_TIME(1),
-	AFTER_ALARM_SET(2),
-	AFTER_ONBOARDING(3);
-
-	companion object {
-		fun fromFlagValue(value: Int?): OnboardingReviewTrigger =
-			entries.firstOrNull { it.flagValue == value } ?: OFF
-	}
+enum class OnboardingReviewTrigger {
+	OFF,
+	AFTER_WAKE_UP_TIME,
+	AFTER_ALARM_SET,
+	AFTER_ONBOARDING,
 }
 
 data class FeatureFlagsData(
