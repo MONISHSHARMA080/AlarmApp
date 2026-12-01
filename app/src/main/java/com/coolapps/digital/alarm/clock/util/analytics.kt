@@ -24,6 +24,7 @@ import java.util.UUID
 
 object FeatureFlagKeys {
 	const val IN_APP_REVIEW_ENABLED = "in_app_review_enabled"
+	const val ONBOARDING_IN_APP_REVIEW_TRIGGER = "onboarding_in_app_review_trigger"
 	const val HARD_PAYWALL_ENABLED = "hard_paywall_enabled"
 	const val MIN_ALARMS_CREATED = "min_alarms_created"
 	const val COOLDOWN_DAYS = "cooldown_days"
@@ -156,8 +157,11 @@ class Analytics(
 		val isSnoozePremium = PostHog.isFeatureEnabled(FeatureFlagKeys.SNOOZE_PREMIUM_ENABLED, defaultValue = false)
 		val isSoundPickerPremium = PostHog.isFeatureEnabled(FeatureFlagKeys.SOUND_PICKER_PREMIUM_ENABLED, defaultValue = false)
 		val isCustomAlarmVolumePremium = PostHog.isFeatureEnabled(FeatureFlagKeys.ALARM_VOLUME_PREMIUM_ENABLED, defaultValue = false)
+		val onboardingReviewTrigger = OnboardingReviewTrigger.fromFlagValue(
+			getIntFeatureFlag(FeatureFlagKeys.ONBOARDING_IN_APP_REVIEW_TRIGGER)
+		)
 
-		logD("loading feature flags from PostHog: reviewEnabled=$enabled, minAlarms=$minAlarms, reviewCooldownDays=$cooldownDays, minDaysSinceInstall=$minDaysSinceInstall, feedbackEnabled=$feedbackEnabled, feedbackStartDay=$feedbackStartDay, feedbackCooldownDays=$feedbackCooldownDays, hardPaywall=$isHardPaywall, weeklyRepeatPremium=$isWeeklyRepeatPremium, snoozePremium=$isSnoozePremium, soundPickerPremium=$isSoundPickerPremium, customAlarmVolumePremium=$isCustomAlarmVolumePremium")
+		logD("loading feature flags from PostHog: reviewEnabled=$enabled, onboardingReviewTrigger=$onboardingReviewTrigger, minAlarms=$minAlarms, reviewCooldownDays=$cooldownDays, minDaysSinceInstall=$minDaysSinceInstall, feedbackEnabled=$feedbackEnabled, feedbackStartDay=$feedbackStartDay, feedbackCooldownDays=$feedbackCooldownDays, hardPaywall=$isHardPaywall, weeklyRepeatPremium=$isWeeklyRepeatPremium, snoozePremium=$isSnoozePremium, soundPickerPremium=$isSoundPickerPremium, customAlarmVolumePremium=$isCustomAlarmVolumePremium")
 		if (minAlarms == null || cooldownDays == null || minDaysSinceInstall == null) {
 			this.captureEvent( "loading_featureFlags_failed",
 				mapOf(
@@ -169,6 +173,7 @@ class Analytics(
 		}
 		_featureFlagsData.value = FeatureFlagsData(
 					inAppReviewEnabled = enabled && minAlarms != null && cooldownDays != null && minDaysSinceInstall != null,
+					onboardingReviewTrigger = onboardingReviewTrigger,
 					minAlarmsCreated = minAlarms ?: 3,
 					cooldownDays = cooldownDays ?: 8,
 					minDaysSinceInstall = minDaysSinceInstall ?: 7,

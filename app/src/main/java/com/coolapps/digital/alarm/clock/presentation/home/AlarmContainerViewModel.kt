@@ -15,11 +15,11 @@ import com.coolapps.digital.alarm.clock.domain.usecase.FeedbackPromptEligibility
 import com.coolapps.digital.alarm.clock.domain.usecase.InAppReviewEligibilityChecker
 import com.coolapps.digital.alarm.clock.presentation.logD
 import com.coolapps.digital.alarm.clock.util.Analytics
+import com.coolapps.digital.alarm.clock.util.OnboardingReviewTrigger
 import com.coolapps.digital.alarm.clock.util.Result
+import com.coolapps.digital.alarm.clock.util.recordInAppReviewResult
 import com.google.android.gms.tasks.Task
-import com.google.android.play.core.review.ReviewException
 import com.google.android.play.core.review.ReviewInfo
-import com.google.android.play.core.review.model.ReviewErrorCode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import jakarta.inject.Inject
@@ -47,6 +47,7 @@ class AlarmContainerViewModel @Inject constructor(
 	private val feedbackEligibilityChecker = FeedbackPromptEligibilityChecker()
 	private val _showReviewUi = MutableStateFlow(false)
 	private val _feedbackPrompt = MutableStateFlow(InAppFeedbackPromptUiState())
+	private var reviewTriggerSource: String? = null
 
 	val alarmControllerUi: StateFlow<AlarmContainerUiState> = combine(
 		dataStore.data,
@@ -85,6 +86,7 @@ class AlarmContainerViewModel @Inject constructor(
 				)
 				logD("checked review prompt eligibility: $res")
 				if (res is InAppReviewEligibilityChecker.Result.Eligible) {
+					reviewTriggerSource = "home_alarm_created"
 					_showReviewUi.value = true
 					return@launch
 				}
@@ -102,40 +104,29 @@ class AlarmContainerViewModel @Inject constructor(
 		}
 	}
 
+	fun onOnboardingCompleted() {
+		viewModelScope.launch {
+			if (_showReviewUi.value || _feedbackPrompt.value.isVisible) return@launch
+			val featureFlags = analytics.featureFlagsData.value ?: return@launch
+			if (featureFlags.onboardingReviewTrigger != OnboardingReviewTrigger.AFTER_ONBOARDING) return@launch
+			if (dataStore.data.first().lastReviewAttemptedAt == 0L) {
+				reviewTriggerSource = "onboarding_completed"
+				_showReviewUi.value = true
+			}
+		}
+	}
+
 	fun setInAppReviewConsumed(task: Task<ReviewInfo>) {
+		val source = reviewTriggerSource
+		reviewTriggerSource = null
 		viewModelScope.launch {
 			_showReviewUi.value = false
-			val isSuccessful = task.isSuccessful
-			val reviewException = task.exception as? ReviewException
-			val message = reviewException?.message ?: ""
-			val statusCode = reviewException?.statusCode ?: ""
-			val stackTrace = reviewException?.stackTrace ?: ""
-			val cause= reviewException?.cause ?: ""
-			val status = reviewException?.status ?: ""
-			val errorCode = reviewException?.errorCode ?: ""
-			val isTransientFailure = !isSuccessful && errorCode == ReviewErrorCode.INTERNAL_ERROR
-
-			logD("review flow completed, success=$isSuccessful, error_code=$errorCode, left_state_unchanged/isTransientFailure =$isTransientFailure")
-
-			analytics.captureEvent(
-				"in_app_review_shown",
-				mapOf(
-					"success" to isSuccessful,
-					"error_code" to errorCode,
-					"error_message" to message,
-					"left_state_unchanged" to isTransientFailure,
-					"status_code" to statusCode,
-					"stack_trace" to stackTrace,
-					"cause" to cause,
-					"status" to status,
-					"error_code" to errorCode
-				)
+			recordInAppReviewResult(
+				task = task,
+				analytics = analytics,
+				dataStore = dataStore,
+				triggerSource = source,
 			)
-			if (! isTransientFailure){
-				dataStore.updateData {
-					it.copy {lastReviewAttemptedAt = System.currentTimeMillis() }
-				}
-			}
 		}
 	}
 
