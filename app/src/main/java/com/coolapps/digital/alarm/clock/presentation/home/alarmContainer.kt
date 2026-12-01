@@ -98,7 +98,6 @@ import com.coolapps.digital.alarm.clock.R
 import com.coolapps.digital.alarm.clock.data.local.AlarmData
 import com.coolapps.digital.alarm.clock.presentation.logD
 import com.coolapps.digital.alarm.clock.util.AppUpdateChecker
-import com.coolapps.digital.alarm.clock.util.launchInAppReviewFlow
 import com.google.android.play.core.install.model.ActivityResult
 import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
@@ -118,8 +117,6 @@ import java.util.Calendar
 @Composable fun AlarmContainer(
 	onNavigateToEdit: (AlarmData) -> Unit, onNavigateToCreate: () -> Unit, onNavigateToSettings:()->Unit,
 	sharedTransitionScope: SharedTransitionScope, animatedVisibilityScope: AnimatedVisibilityScope,
-	triggerOnboardingReview: Boolean = false,
-	onOnboardingReviewHandled: () -> Unit = {},
 ){
 	val alarmContainerViewModel :AlarmContainerViewModel = hiltViewModel()
 	val snackBarHostState = remember { SnackbarHostState() }
@@ -131,19 +128,11 @@ import java.util.Calendar
 		}
 	}
 
-	LaunchedEffect(triggerOnboardingReview) {
-		if (triggerOnboardingReview) {
-			alarmContainerViewModel.onOnboardingCompleted()
-			onOnboardingReviewHandled()
-		}
-	}
-
 	val uiState by alarmContainerViewModel.alarmControllerUi.collectAsStateWithLifecycle()
 	val alarmList = uiState.alarmList
 	var selectedAlarmId by remember { mutableStateOf<Int?>(null) }
 	ReportDrawnWhen { alarmList != null }
 	val colorScheme = colorScheme
-	val inAppReviewState = uiState.showReviewUi
 	val feedbackPrompt = uiState.feedbackPrompt
 	val context = LocalContext.current
 
@@ -156,15 +145,6 @@ import java.util.Calendar
 			set(Calendar.SECOND, 0)
 			set(Calendar.MILLISECOND, 0)
 		}.timeInMillis
-	}
-
-	LaunchedEffect(inAppReviewState) {
-		val activity = context as? Activity
-
-		logD("asking for  review inAppReviewState:$inAppReviewState, :) ")
-		if (inAppReviewState && activity != null) {
-			launchInAppReviewFlow(activity, alarmContainerViewModel::setInAppReviewConsumed)
-		}
 	}
 
 	val appUpdateChecker = remember { AppUpdateChecker(context) }

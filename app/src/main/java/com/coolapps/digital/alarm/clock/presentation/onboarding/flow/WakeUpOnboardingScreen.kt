@@ -1,6 +1,5 @@
 package com.coolapps.digital.alarm.clock.presentation.onboarding.flow
 
-import android.app.Activity
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -49,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
@@ -68,7 +66,6 @@ import com.coolapps.digital.alarm.clock.presentation.onboarding.components.Creat
 import com.coolapps.digital.alarm.clock.presentation.onboarding.components.PermissionScreen
 import com.coolapps.digital.alarm.clock.presentation.onboarding.flow.components.AlarmNotificationPreviewScreen
 import com.coolapps.digital.alarm.clock.presentation.onboarding.flow.components.WakeUpTimeScreen
-import com.coolapps.digital.alarm.clock.util.launchInAppReviewFlow
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -77,14 +74,6 @@ fun WakeUpOnboardingScreen(
 ) {
 	val viewModel: WakeUpOnboardingViewModel = hiltViewModel()
 	val uiState by viewModel.displayState.collectAsStateWithLifecycle()
-	val context = LocalContext.current
-
-	LaunchedEffect(uiState.showReviewUi) {
-		val activity = context as? Activity
-		if (uiState.showReviewUi && activity != null) {
-			launchInAppReviewFlow(activity, viewModel::onInAppReviewConsumed)
-		}
-	}
 
 	val backStack = rememberNavBackStack(OnboardingRoute.WakeUpTime)
 	val currentRoute = (backStack.lastOrNull() as? OnboardingRoute) ?: OnboardingRoute.WakeUpTime

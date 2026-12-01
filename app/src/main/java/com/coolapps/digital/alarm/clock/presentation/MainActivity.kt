@@ -8,12 +8,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.coolapps.digital.alarm.clock.presentation.navigation.NavigationStack
 import com.coolapps.digital.alarm.clock.presentation.navigation.NavigationViewModel
 import com.coolapps.digital.alarm.clock.presentation.navigation.Screen
 import com.coolapps.digital.alarm.clock.data.background.EngagementScheduler
 import com.coolapps.digital.alarm.clock.util.Analytics
+import com.coolapps.digital.alarm.clock.util.InAppReviewController
 import com.coolapps.digital.alarm.clock.util.NotificationHandler
 import dagger.hilt.android.AndroidEntryPoint
 import jakarta.inject.Inject
@@ -27,6 +31,7 @@ class MainActivity : ComponentActivity() {
 	private val navViewModel: NavigationViewModel by viewModels()
 	@Inject lateinit var analytics: Analytics
 	@Inject lateinit var notificationHandler: NotificationHandler
+	@Inject lateinit var inAppReviewController: InAppReviewController
 	private val coroutineScope = CoroutineScope(Dispatchers.Main)
 
 	override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,6 +49,12 @@ class MainActivity : ComponentActivity() {
 			enableEdgeToEdge()
 
 			setContent {
+				val showReview by inAppReviewController.showReview.collectAsStateWithLifecycle()
+				LaunchedEffect(showReview) {
+					if (showReview) {
+						inAppReviewController.launchIfPending(this@MainActivity)
+					}
+				}
 				ExpressiveAlarmTheme {
 					NavigationStack(
 						navViewModel = navViewModel,

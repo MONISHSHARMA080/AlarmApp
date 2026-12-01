@@ -42,5 +42,4 @@ data class WakeUpOnboardingUiState(
 	val allCriticalGranted: Boolean = false,
 	val savedAlarmId: Int? = null,
 	val alarmData: AlarmData? = null,
-	val showReviewUi: Boolean = false,
 )

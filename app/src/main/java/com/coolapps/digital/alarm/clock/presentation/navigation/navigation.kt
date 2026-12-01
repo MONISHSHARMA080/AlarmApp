@@ -21,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,7 +60,6 @@ import com.revenuecat.purchases.ui.revenuecatui.customercenter.CustomerCenter
 		}
 	}
 	val backStack = rememberNavBackStack(*startKeys.toTypedArray())
-	var triggerOnboardingReview by rememberSaveable { mutableStateOf(false) }
 
 	// Single place that pops the stack. NavDisplay requires a non-empty back stack,
 	// so never remove the last remaining entry.
@@ -79,7 +77,6 @@ import com.revenuecat.purchases.ui.revenuecatui.customercenter.CustomerCenter
 
 	LaunchedEffect(isFirstLaunch) {
 		if (isFirstLaunch == false && deepLinkScreen == null && backStack.lastOrNull() == Screen.OnboardingScreen) {
-			triggerOnboardingReview = true
 			backStack.clear()
 			backStack.add(Screen.AlarmContainer)
 		}
@@ -130,7 +127,6 @@ import com.revenuecat.purchases.ui.revenuecatui.customercenter.CustomerCenter
 						WakeUpOnboardingScreen(
 							onOnboardingFinished = {
 								if (deepLinkScreen != null) {
-									triggerOnboardingReview = true
 									popBackStack()
 								}
 							}
@@ -175,9 +171,7 @@ import com.revenuecat.purchases.ui.revenuecatui.customercenter.CustomerCenter
 								backStack.add(Screen.SettingsScreen)
 							},
 							sharedTransitionScope = sharedTransitionScope,
-							animatedVisibilityScope = LocalNavAnimatedContentScope.current,
-							triggerOnboardingReview = triggerOnboardingReview,
-							onOnboardingReviewHandled = { triggerOnboardingReview = false },
+							animatedVisibilityScope = LocalNavAnimatedContentScope.current
 						)
 					}
 

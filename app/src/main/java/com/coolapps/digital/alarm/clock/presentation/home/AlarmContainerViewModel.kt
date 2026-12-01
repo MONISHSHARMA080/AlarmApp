@@ -15,11 +15,8 @@ import com.coolapps.digital.alarm.clock.domain.usecase.FeedbackPromptEligibility
 import com.coolapps.digital.alarm.clock.domain.usecase.InAppReviewEligibilityChecker
 import com.coolapps.digital.alarm.clock.presentation.logD
 import com.coolapps.digital.alarm.clock.util.Analytics
-import com.coolapps.digital.alarm.clock.util.OnboardingReviewTrigger
+import com.coolapps.digital.alarm.clock.util.InAppReviewController
 import com.coolapps.digital.alarm.clock.util.Result
-import com.coolapps.digital.alarm.clock.util.recordInAppReviewResult
-import com.google.android.gms.tasks.Task
-import com.google.android.play.core.review.ReviewInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import jakarta.inject.Inject
@@ -40,23 +37,21 @@ class AlarmContainerViewModel @Inject constructor(
 	private val dataStore: DataStore<Settings>,
 	private val alarmsController: AlarmsController,
 	private val errorHandler: ErrorHandler,
+	private val inAppReviewController: InAppReviewController,
 	@ApplicationContext  val context: Context
 ) : ViewModel(){
 
 	private val eligibilityChecker: InAppReviewEligibilityChecker = InAppReviewEligibilityChecker()
 	private val feedbackEligibilityChecker = FeedbackPromptEligibilityChecker()
-	private val _showReviewUi = MutableStateFlow(false)
 	private val _feedbackPrompt = MutableStateFlow(InAppFeedbackPromptUiState())
 
 	val alarmControllerUi: StateFlow<AlarmContainerUiState> = combine(
 		dataStore.data,
 		alarmRepository.getAlarmsStream(),
-		_showReviewUi,
 		_feedbackPrompt,
-	) { settings, alarmList, showReviewUi, feedbackPrompt ->
+	) { settings, alarmList, feedbackPrompt ->
 		AlarmContainerUiState(
 			alarmList = alarmList,
-			showReviewUi = showReviewUi,
 			reviewInelligiblityReason = null,
 			feedbackPrompt = feedbackPrompt,
 		)
@@ -69,7 +64,7 @@ class AlarmContainerViewModel @Inject constructor(
 
 	fun onPositiveUserAction() {
 		viewModelScope.launch {
-			if (_showReviewUi.value || _feedbackPrompt.value.isVisible) return@launch
+			if (inAppReviewController.isReviewInProgress || _feedbackPrompt.value.isVisible) return@launch
 
 			val settingsData = dataStore.data.first()
 			val featureFlags = analytics.featureFlagsData.value
@@ -85,7 +80,7 @@ class AlarmContainerViewModel @Inject constructor(
 				)
 				logD("checked review prompt eligibility: $res")
 				if (res is InAppReviewEligibilityChecker.Result.Eligible) {
-					_showReviewUi.value = true
+					inAppReviewController.requestReview()
 					return@launch
 				}
 				logD("checking if feature flag is eligible")
@@ -99,24 +94,6 @@ class AlarmContainerViewModel @Inject constructor(
 					analytics.captureEvent("in_app_feedback_prompt_shown", mapOf())
 				}
 			}
-		}
-	}
-
-	fun onOnboardingCompleted() {
-		viewModelScope.launch {
-			if (_showReviewUi.value || _feedbackPrompt.value.isVisible) return@launch
-			val featureFlags = analytics.featureFlagsData.value ?: return@launch
-			if (featureFlags.onboardingReviewTrigger != OnboardingReviewTrigger.AFTER_ONBOARDING) return@launch
-			if (dataStore.data.first().lastReviewAttemptedAt == 0L) {
-				_showReviewUi.value = true
-			}
-		}
-	}
-
-	fun setInAppReviewConsumed(task: Task<ReviewInfo>) {
-		viewModelScope.launch {
-			_showReviewUi.value = false
-			recordInAppReviewResult(task, analytics, dataStore)
 		}
 	}
 
