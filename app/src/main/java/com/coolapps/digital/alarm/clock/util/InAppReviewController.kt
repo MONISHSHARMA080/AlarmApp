@@ -18,7 +18,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Singleton
@@ -34,24 +33,10 @@ class InAppReviewController @Inject constructor(
 	var isReviewInProgress: Boolean = false
 		private set
 
-	private var hasRequestedOnboardingReview = false
-
 	fun requestReview() {
 		if (isReviewInProgress) return
 		isReviewInProgress = true
 		_showReview.value = true
-	}
-
-	fun requestOnboardingReview(expected: OnboardingReviewTrigger) {
-		if (hasRequestedOnboardingReview || isReviewInProgress) return
-		if (analytics.featureFlagsData.value?.onboardingReviewTrigger != expected) return
-		hasRequestedOnboardingReview = true
-		scope.launch {
-			if (dataStore.data.first().lastReviewAttemptedAt == 0L) {
-				isReviewInProgress = true
-				_showReview.value = true
-			}
-		}
 	}
 
 	fun launchIfPending(activity: Activity) {

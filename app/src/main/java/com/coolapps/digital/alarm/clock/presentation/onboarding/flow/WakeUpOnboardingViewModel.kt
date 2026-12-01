@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,6 +43,7 @@ class WakeUpOnboardingViewModel @Inject constructor(
 ) : ViewModel() {
 
 	private val _displayState = MutableStateFlow(WakeUpOnboardingUiState())
+	private var hasRequestedReview = false
 
 	val displayState: StateFlow<WakeUpOnboardingUiState> = combine(
 		_displayState,
@@ -75,7 +77,9 @@ class WakeUpOnboardingViewModel @Inject constructor(
 
 	fun onAlarmSaved(alarm: AlarmData) {
 		_displayState.update { it.copy(savedAlarmId = alarm.id, alarmData = alarm) }
-		inAppReviewController.requestOnboardingReview(OnboardingReviewTrigger.AFTER_ALARM_SET)
+		viewModelScope.launch {
+			requestReviewIfEligible(OnboardingReviewTrigger.AFTER_ALARM_SET)
+		}
 	}
 
 	fun resolveEditorMode(): AlarmEditorMode {
@@ -125,7 +129,9 @@ class WakeUpOnboardingViewModel @Inject constructor(
 					"minute" to currentState.wakeUpMinute,
 				),
 			)
-			inAppReviewController.requestOnboardingReview(OnboardingReviewTrigger.AFTER_WAKE_UP_TIME)
+			viewModelScope.launch {
+				requestReviewIfEligible(OnboardingReviewTrigger.AFTER_WAKE_UP_TIME)
+			}
 		}
 
 		return when (currentStep) {
@@ -138,6 +144,15 @@ class WakeUpOnboardingViewModel @Inject constructor(
 
 	fun onPreviousClicked(currentStep: OnboardingRoute) {
 		analytics.captureEvent("onboarding_previous_clicked", mapOf("step" to currentStep.stepName))
+	}
+
+	private suspend fun requestReviewIfEligible(expected: OnboardingReviewTrigger) {
+		if (hasRequestedReview || inAppReviewController.isReviewInProgress) return
+		if (analytics.featureFlagsData.value?.onboardingReviewTrigger != expected) return
+		hasRequestedReview = true
+		if (settingsDataStore.data.first().lastReviewAttemptedAt == 0L) {
+			inAppReviewController.requestReview()
+		}
 	}
 
 	fun finishOnboarding(onFinished: () -> Unit = {}) {
@@ -156,7 +171,7 @@ class WakeUpOnboardingViewModel @Inject constructor(
 						}
 					}
 				}
-				inAppReviewController.requestOnboardingReview(OnboardingReviewTrigger.AFTER_ONBOARDING)
+				requestReviewIfEligible(OnboardingReviewTrigger.AFTER_ONBOARDING)
 			}
 			onFinished()
 		}
