@@ -7,7 +7,6 @@ import com.google.android.play.core.appupdate.AppUpdateInfo
 
 data class AlarmContainerUiState(
 		val alarmList: List<AlarmData>? = null,
-	val showReviewUi: Boolean = false,
 	val feedbackPrompt: InAppFeedbackPromptUiState = InAppFeedbackPromptUiState(),
 	val reviewInelligiblityReason: InAppReviewEligibilityChecker.Reason? = null
 )

@@ -107,7 +107,6 @@ import com.google.android.play.core.ktx.installStatus
 import com.google.android.play.core.ktx.isFlexibleUpdateAllowed
 import com.google.android.play.core.ktx.isImmediateUpdateAllowed
 import com.google.android.play.core.ktx.updatePriority
-import com.google.android.play.core.review.ReviewManagerFactory
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -117,7 +116,7 @@ import java.util.Calendar
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable fun AlarmContainer(
 	onNavigateToEdit: (AlarmData) -> Unit, onNavigateToCreate: () -> Unit, onNavigateToSettings:()->Unit,
-	sharedTransitionScope: SharedTransitionScope, animatedVisibilityScope: AnimatedVisibilityScope
+	sharedTransitionScope: SharedTransitionScope, animatedVisibilityScope: AnimatedVisibilityScope,
 ){
 	val alarmContainerViewModel :AlarmContainerViewModel = hiltViewModel()
 	val snackBarHostState = remember { SnackbarHostState() }
@@ -134,7 +133,6 @@ import java.util.Calendar
 	var selectedAlarmId by remember { mutableStateOf<Int?>(null) }
 	ReportDrawnWhen { alarmList != null }
 	val colorScheme = colorScheme
-	val inAppReviewState = uiState.showReviewUi
 	val feedbackPrompt = uiState.feedbackPrompt
 	val context = LocalContext.current
 
@@ -147,29 +145,6 @@ import java.util.Calendar
 			set(Calendar.SECOND, 0)
 			set(Calendar.MILLISECOND, 0)
 		}.timeInMillis
-	}
-
-	LaunchedEffect(inAppReviewState) {
-		val activity = context as? Activity
-
-		logD("asking for  review inAppReviewState:$inAppReviewState, :) ")
-		if (inAppReviewState  && (activity != null)) {
-			val manager = ReviewManagerFactory.create(context)
-			val request = manager.requestReviewFlow()
-			request.addOnCompleteListener { task ->
-				if (task.isSuccessful) {
-					val reviewInfo = task.result
-					val flow = manager.launchReviewFlow(activity, reviewInfo)
-					logD("review successful, $task")
-					flow.addOnCompleteListener {
-						alarmContainerViewModel.setInAppReviewConsumed( task)
-					}
-				} else {
-					logD("review unSuccessful, $task")
-					alarmContainerViewModel.setInAppReviewConsumed(task)
-				}
-			}
-		}
 	}
 
 	val appUpdateChecker = remember { AppUpdateChecker(context) }

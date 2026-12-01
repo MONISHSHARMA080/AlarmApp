@@ -15,11 +15,8 @@ import com.coolapps.digital.alarm.clock.domain.usecase.FeedbackPromptEligibility
 import com.coolapps.digital.alarm.clock.domain.usecase.InAppReviewEligibilityChecker
 import com.coolapps.digital.alarm.clock.presentation.logD
 import com.coolapps.digital.alarm.clock.util.Analytics
+import com.coolapps.digital.alarm.clock.util.InAppReviewController
 import com.coolapps.digital.alarm.clock.util.Result
-import com.google.android.gms.tasks.Task
-import com.google.android.play.core.review.ReviewException
-import com.google.android.play.core.review.ReviewInfo
-import com.google.android.play.core.review.model.ReviewErrorCode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import jakarta.inject.Inject
@@ -40,23 +37,21 @@ class AlarmContainerViewModel @Inject constructor(
 	private val dataStore: DataStore<Settings>,
 	private val alarmsController: AlarmsController,
 	private val errorHandler: ErrorHandler,
+	private val inAppReviewController: InAppReviewController,
 	@ApplicationContext  val context: Context
 ) : ViewModel(){
 
 	private val eligibilityChecker: InAppReviewEligibilityChecker = InAppReviewEligibilityChecker()
 	private val feedbackEligibilityChecker = FeedbackPromptEligibilityChecker()
-	private val _showReviewUi = MutableStateFlow(false)
 	private val _feedbackPrompt = MutableStateFlow(InAppFeedbackPromptUiState())
 
 	val alarmControllerUi: StateFlow<AlarmContainerUiState> = combine(
 		dataStore.data,
 		alarmRepository.getAlarmsStream(),
-		_showReviewUi,
 		_feedbackPrompt,
-	) { settings, alarmList, showReviewUi, feedbackPrompt ->
+	) { settings, alarmList, feedbackPrompt ->
 		AlarmContainerUiState(
 			alarmList = alarmList,
-			showReviewUi = showReviewUi,
 			reviewInelligiblityReason = null,
 			feedbackPrompt = feedbackPrompt,
 		)
@@ -69,7 +64,7 @@ class AlarmContainerViewModel @Inject constructor(
 
 	fun onPositiveUserAction() {
 		viewModelScope.launch {
-			if (_showReviewUi.value || _feedbackPrompt.value.isVisible) return@launch
+			if (inAppReviewController.isReviewInProgress || _feedbackPrompt.value.isVisible) return@launch
 
 			val settingsData = dataStore.data.first()
 			val featureFlags = analytics.featureFlagsData.value
@@ -85,7 +80,7 @@ class AlarmContainerViewModel @Inject constructor(
 				)
 				logD("checked review prompt eligibility: $res")
 				if (res is InAppReviewEligibilityChecker.Result.Eligible) {
-					_showReviewUi.value = true
+					inAppReviewController.requestReview()
 					return@launch
 				}
 				logD("checking if feature flag is eligible")
@@ -97,43 +92,6 @@ class AlarmContainerViewModel @Inject constructor(
 					logD("feedback is eligible")
 					_feedbackPrompt.value = InAppFeedbackPromptUiState(isVisible = true)
 					analytics.captureEvent("in_app_feedback_prompt_shown", mapOf())
-				}
-			}
-		}
-	}
-
-	fun setInAppReviewConsumed(task: Task<ReviewInfo>) {
-		viewModelScope.launch {
-			_showReviewUi.value = false
-			val isSuccessful = task.isSuccessful
-			val reviewException = task.exception as? ReviewException
-			val message = reviewException?.message ?: ""
-			val statusCode = reviewException?.statusCode ?: ""
-			val stackTrace = reviewException?.stackTrace ?: ""
-			val cause= reviewException?.cause ?: ""
-			val status = reviewException?.status ?: ""
-			val errorCode = reviewException?.errorCode ?: ""
-			val isTransientFailure = !isSuccessful && errorCode == ReviewErrorCode.INTERNAL_ERROR
-
-			logD("review flow completed, success=$isSuccessful, error_code=$errorCode, left_state_unchanged/isTransientFailure =$isTransientFailure")
-
-			analytics.captureEvent(
-				"in_app_review_shown",
-				mapOf(
-					"success" to isSuccessful,
-					"error_code" to errorCode,
-					"error_message" to message,
-					"left_state_unchanged" to isTransientFailure,
-					"status_code" to statusCode,
-					"stack_trace" to stackTrace,
-					"cause" to cause,
-					"status" to status,
-					"error_code" to errorCode
-				)
-			)
-			if (! isTransientFailure){
-				dataStore.updateData {
-					it.copy {lastReviewAttemptedAt = System.currentTimeMillis() }
 				}
 			}
 		}

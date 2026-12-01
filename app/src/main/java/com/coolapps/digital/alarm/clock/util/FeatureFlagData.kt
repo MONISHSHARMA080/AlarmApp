@@ -1,10 +1,18 @@
 package com.coolapps.digital.alarm.clock.util
 
+enum class OnboardingReviewTrigger {
+	OFF,
+	AFTER_WAKE_UP_TIME,
+	AFTER_ALARM_SET,
+	AFTER_ONBOARDING,
+}
+
 data class FeatureFlagsData(
 		val minDaysSinceInstall: Int = 7,
 		val minAlarmsCreated: Int = 3,
 		val cooldownDays: Int = 8,
 		val inAppReviewEnabled: Boolean = true,
+		val onboardingReviewTrigger: OnboardingReviewTrigger = OnboardingReviewTrigger.OFF,
 		val feedbackPromptConfig: FeedbackPromptConfig = FeedbackPromptConfig(),
 		val isHardPaywallEnabled: Boolean = false,
 		val isWeeklyRepeatPremium: Boolean = true,
