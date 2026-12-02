@@ -4,8 +4,6 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,14 +11,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,7 +40,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,17 +60,16 @@ import com.coolapps.digital.alarm.clock.R
 
 private val MATH_KEYPAD_ROWS = listOf("123", "456", "789")
 private val MATH_MAX_WIDTH = 440.dp
+private val MATH_LANDSCAPE_MAX_WIDTH = 760.dp
 private val COMPACT_HEIGHT_THRESHOLD = 620.dp
 private val KEY_HEIGHT_REGULAR = 64.dp
-private val KEY_HEIGHT_COMPACT = 52.dp
+private val KEY_HEIGHT_COMPACT = 50.dp
 private val KEY_SPACING = 10.dp
-private val KEY_RADIUS_REST = 24.dp
-private val KEY_RADIUS_PRESSED = 14.dp
+private val LANDSCAPE_PANE_GAP = 24.dp
 private val ANSWER_BOX_HEIGHT = 72.dp
 private val ANSWER_BOX_RADIUS = 24.dp
-private val STAGE_SPACING = 24.dp
-private const val KEY_PRESSED_SCALE = 0.94f
-private const val ERROR_SHAKE_OFFSET = 18f
+private val STAGE_SPACING = 20.dp
+private const val ERROR_SHAKE_DP = 8f
 private const val ERROR_SHAKE_STEP_MS = 45
 private const val SLIDE_DISTANCE_DIVISOR = 3
 
@@ -83,15 +83,28 @@ fun MathMissionScreen(
 ) {
     val view = LocalView.current
     val shakeOffset = remember { Animatable(0f) }
+    var lastProblemIndex by rememberSaveable { mutableIntStateOf(state.currentProblemIndex) }
+    var wasWrongAnswer by rememberSaveable { mutableStateOf(state.isWrongAnswer) }
+
+    LaunchedEffect(state.currentProblemIndex) {
+        if (state.currentProblemIndex > lastProblemIndex) {
+            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        }
+        lastProblemIndex = state.currentProblemIndex
+    }
 
     LaunchedEffect(state.isWrongAnswer) {
-        if (state.isWrongAnswer) {
+        if (state.isWrongAnswer && !wasWrongAnswer) {
             view.performHapticFeedback(HapticFeedbackConstants.REJECT)
-            val steps = listOf(-ERROR_SHAKE_OFFSET, ERROR_SHAKE_OFFSET, -ERROR_SHAKE_OFFSET / 2f, 0f)
-            for (target in steps) {
-                shakeOffset.animateTo(target, animationSpec = tween(durationMillis = ERROR_SHAKE_STEP_MS))
+            try {
+                for (target in listOf(-ERROR_SHAKE_DP, ERROR_SHAKE_DP, -ERROR_SHAKE_DP / 2f, 0f)) {
+                    shakeOffset.animateTo(target, animationSpec = tween(durationMillis = ERROR_SHAKE_STEP_MS))
+                }
+            } finally {
+                shakeOffset.snapTo(0f)
             }
         }
+        wasWrongAnswer = state.isWrongAnswer
     }
 
     Scaffold(
@@ -101,7 +114,7 @@ fun MathMissionScreen(
     ) { innerPadding ->
         MathMissionContent(
             state = state,
-            shakeOffsetX = shakeOffset.value,
+            shakeOffsetDp = { shakeOffset.value },
             onDigit = onDigit,
             onBackspace = onBackspace,
             onSubmit = onSubmit,
@@ -115,7 +128,7 @@ fun MathMissionScreen(
 @Composable
 private fun MathMissionContent(
     state: AlarmRingingUiState.MathMission,
-    shakeOffsetX: Float,
+    shakeOffsetDp: () -> Float,
     onDigit: (Char) -> Unit,
     onBackspace: () -> Unit,
     onSubmit: () -> Unit,
@@ -125,33 +138,42 @@ private fun MathMissionContent(
         modifier = modifier.padding(horizontal = MISSION_SCREEN_PADDING_H, vertical = MISSION_SCREEN_PADDING_V),
         contentAlignment = Alignment.Center,
     ) {
-        val keyHeight = if (maxHeight < COMPACT_HEIGHT_THRESHOLD) KEY_HEIGHT_COMPACT else KEY_HEIGHT_REGULAR
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = MATH_MAX_WIDTH),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            MissionTopBar(
-                currentStep = state.currentProblemIndex + 1,
-                totalSteps = state.totalProblems,
-                message = state.message,
-            )
-            MathEquationStage(
-                expression = state.expression,
-                input = state.input,
-                isWrongAnswer = state.isWrongAnswer,
-                shakeOffsetX = shakeOffsetX,
-                modifier = Modifier.weight(1f),
-            )
-            MathKeypad(
-                canSubmit = state.input.isNotEmpty(),
-                keyHeight = keyHeight,
-                onDigit = onDigit,
-                onBackspace = onBackspace,
-                onSubmit = onSubmit,
-            )
+        val isCompactHeight = maxHeight < COMPACT_HEIGHT_THRESHOLD
+        val isLandscapeSplit = isCompactHeight && maxWidth > maxHeight
+        val keyHeight = if (isCompactHeight) KEY_HEIGHT_COMPACT else KEY_HEIGHT_REGULAR
+
+        if (isLandscapeSplit) {
+            Row(
+                modifier = Modifier.fillMaxSize().widthIn(max = MATH_LANDSCAPE_MAX_WIDTH),
+                horizontalArrangement = Arrangement.spacedBy(LANDSCAPE_PANE_GAP),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    MissionTopBar(state.currentProblemIndex + 1, state.totalProblems, state.message)
+                    MathEquationStage(
+                        state.expression, state.input, state.isWrongAnswer, shakeOffsetDp, Modifier.weight(1f),
+                    )
+                }
+                MathKeypad(state.input.isNotEmpty(), keyHeight, onDigit, onBackspace, onSubmit, Modifier.weight(1f))
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = MATH_MAX_WIDTH),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                MissionTopBar(state.currentProblemIndex + 1, state.totalProblems, state.message)
+                MathEquationStage(
+                    state.expression, state.input, state.isWrongAnswer, shakeOffsetDp, Modifier.weight(1f),
+                )
+                MathKeypad(state.input.isNotEmpty(), keyHeight, onDigit, onBackspace, onSubmit)
+            }
         }
     }
 }
@@ -162,7 +184,7 @@ private fun MathEquationStage(
     expression: String,
     input: String,
     isWrongAnswer: Boolean,
-    shakeOffsetX: Float,
+    shakeOffsetDp: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     val slideSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
@@ -192,7 +214,7 @@ private fun MathEquationStage(
         MathAnswerBox(
             input = input,
             isWrongAnswer = isWrongAnswer,
-            shakeOffsetX = shakeOffsetX,
+            shakeOffsetDp = shakeOffsetDp,
         )
     }
 }
@@ -202,7 +224,7 @@ private fun MathEquationStage(
 private fun MathAnswerBox(
     input: String,
     isWrongAnswer: Boolean,
-    shakeOffsetX: Float,
+    shakeOffsetDp: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
@@ -242,7 +264,7 @@ private fun MathAnswerBox(
         modifier = modifier
             .fillMaxWidth()
             .height(ANSWER_BOX_HEIGHT)
-            .graphicsLayer { translationX = shakeOffsetX },
+            .graphicsLayer { translationX = shakeOffsetDp().dp.toPx() },
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
@@ -294,6 +316,7 @@ private fun MathKeypad(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MathKeypadBottomRow(
     canSubmit: Boolean,
@@ -304,13 +327,15 @@ private fun MathKeypadBottomRow(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
+    val keyShapes = ButtonDefaults.shapesFor(keyHeight)
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KEY_SPACING)) {
         FilledTonalButton(
             onClick = {
                 view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 onBackspace()
             },
-            shape = RoundedCornerShape(KEY_RADIUS_REST),
+            enabled = canSubmit,
+            shapes = keyShapes,
             colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -335,11 +360,11 @@ private fun MathKeypadBottomRow(
         )
         Button(
             onClick = {
-                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 onSubmit()
             },
             enabled = canSubmit,
-            shape = RoundedCornerShape(KEY_RADIUS_REST),
+            shapes = keyShapes,
             modifier = Modifier
                 .weight(1f)
                 .height(keyHeight),
@@ -360,33 +385,14 @@ private fun MathDigitKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) KEY_PRESSED_SCALE else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "mathKeyScale",
-    )
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) KEY_RADIUS_PRESSED else KEY_RADIUS_REST,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "mathKeyRadius",
-    )
-
     FilledTonalButton(
         onClick = onClick,
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(cornerRadius),
+        shapes = ButtonDefaults.shapesFor(keyHeight),
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        modifier = modifier
-            .height(keyHeight)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
+        modifier = modifier.height(keyHeight),
     ) {
         Text(
             text = digit.toString(),
