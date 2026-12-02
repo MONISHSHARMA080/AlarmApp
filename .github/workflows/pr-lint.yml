@@ -1,0 +1,100 @@
+name: PR Lint
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: pr-lint-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  detekt:
+    name: Detekt
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: reviewdog/action-setup@v1
+
+      - name: Run Detekt
+        run: |
+          ./gradlew :app:detektDebug --no-daemon --stacktrace || true
+          test -f app/build/reports/detekt/debug.sarif
+
+      - name: Report Detekt issues on PR
+        if: github.event_name == 'pull_request'
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          reviewdog -f=sarif \
+            -name="Detekt" \
+            -reporter=github-pr-review \
+            -filter-mode=added \
+            -fail-level=error \
+            < app/build/reports/detekt/debug.sarif
+
+      - name: Upload Detekt Report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: detekt-report
+          path: app/build/reports/detekt/debug.html
+          if-no-files-found: ignore
+
+  android-lint:
+    name: Android Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: reviewdog/action-setup@v1
+
+      - name: Run Android Lint
+        run: |
+          ./gradlew :app:lintDebug --no-daemon --stacktrace || true
+          test -f app/build/reports/lint-results-debug.sarif
+
+      - name: Report Android Lint issues on PR
+        if: github.event_name == 'pull_request'
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          reviewdog -f=sarif \
+            -name="Android Lint" \
+            -reporter=github-pr-review \
+            -filter-mode=added \
+            -fail-level=error \
+            < app/build/reports/lint-results-debug.sarif
+
+      - name: Upload Android Lint Report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
