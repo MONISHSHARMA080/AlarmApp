@@ -2,6 +2,7 @@ package com.coolapps.digital.alarm.clock.presentation.picker.missions
 
 import androidx.annotation.StringRes
 import com.coolapps.digital.alarm.clock.R
+import com.coolapps.digital.alarm.clock.domain.mission.MissionType
 
 enum class AlarmMission(
 	val id: String,
@@ -44,5 +45,20 @@ enum class AlarmMission(
 		analyticsName = "Push-ups",
 		titleRes = R.string.mission_push_ups_title,
 		descriptionRes = R.string.mission_push_ups_desc
-	)
+	);
+
+	fun toMissionType(): MissionType? = when (this) {
+		SHAKE -> MissionType.SHAKE
+		TYPING -> MissionType.TYPING
+		MATH -> MissionType.MATH
+		ITEM_HUNT, STEPS, PUSH_UPS -> null
+	}
+
+	companion object {
+		fun fromType(type: MissionType): AlarmMission = when (type) {
+			MissionType.SHAKE -> SHAKE
+			MissionType.MATH -> MATH
+			MissionType.TYPING -> TYPING
+		}
+	}
 }

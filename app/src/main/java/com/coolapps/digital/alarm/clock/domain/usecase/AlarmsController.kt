@@ -345,7 +345,7 @@ class AlarmsController @Inject constructor(
 		val intent = Intent(ALARM_ACTION)
 		val intentData = AlarmActivityIntentData(
 			alarmIdInDb = alarmData.id, alarmTime = alarmData.alarmTime, alarmTriggerTime = alarmTriggerTime,
-			message = alarmData.message, ringDurationInMin = alarmData.ringDurationInMin
+			message = alarmData.message, ringDurationInMin = alarmData.ringDurationInMin, hasMission = alarmData.mission != null
 		)
 		intent.setClass(context, receiverClass)
 		intent.putExtra("intentData", intentData)

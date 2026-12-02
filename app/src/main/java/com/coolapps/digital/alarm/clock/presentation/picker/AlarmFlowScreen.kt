@@ -27,6 +27,7 @@ import com.coolapps.digital.alarm.clock.data.local.AlarmData
 import com.coolapps.digital.alarm.clock.presentation.navigation.AlarmFlowRoute
 import com.coolapps.digital.alarm.clock.data.paywall.PaywallTriggerType
 import com.coolapps.digital.alarm.clock.presentation.picker.ringtone.ListAlarmSoundScreen
+import com.coolapps.digital.alarm.clock.presentation.picker.missions.AlarmMission
 import com.coolapps.digital.alarm.clock.presentation.picker.missions.AlarmMissionListScreen
 
 /**
@@ -138,9 +139,12 @@ fun EditAlarmFlowScreen(
 			}
 
 			entry<AlarmFlowRoute.AlarmMissionListScreen> {
+				val pickerState by viewModel.uiState.collectAsStateWithLifecycle()
 				AlarmMissionListScreen(
 					onBack = { flowBackStack.removeLastOrNull() },
-					onTrackEvent = { event, props -> viewModel.captureEvent(event, props) }
+					onTrackEvent = { event, props -> viewModel.captureEvent(event, props) },
+					initialMission = pickerState.alarmData.mission?.let(AlarmMission::fromType),
+					onMissionConfirmed = viewModel::onMissionSelected
 				)
 			}
 		}
@@ -253,9 +257,12 @@ fun NewAlarmFlowScreen(
 			}
 
 			entry<AlarmFlowRoute.AlarmMissionListScreen> {
+				val pickerState by viewModel.uiState.collectAsStateWithLifecycle()
 				AlarmMissionListScreen(
 					onBack = { flowBackStack.removeLastOrNull() },
-					onTrackEvent = { event, props -> viewModel.captureEvent(event, props) }
+					onTrackEvent = { event, props -> viewModel.captureEvent(event, props) },
+					initialMission = pickerState.alarmData.mission?.let(AlarmMission::fromType),
+					onMissionConfirmed = viewModel::onMissionSelected
 				)
 			}
 		}

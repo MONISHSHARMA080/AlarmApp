@@ -286,6 +286,20 @@
 
     <!-- Alarm Activity -->
     <string name="stop_button">Stop</string>
+    <string name="alarm_missions_clear_button">Remove mission</string>
+    <string name="mission_progress_counter">%1$d / %2$d</string>
+    <string name="mission_math_answer_hint">Enter answer</string>
+    <string name="mission_math_wrong_answer">Try again</string>
+    <string name="mission_math_backspace_desc">Delete digit</string>
+    <string name="mission_math_submit_desc">Submit answer</string>
+    <string name="mission_typing_input_hint">Type the phrase above</string>
+    <string-array name="mission_typing_phrases">
+        <item>Rise and shine</item>
+        <item>Today is a fresh start</item>
+        <item>Make today count</item>
+        <item>Time to get up</item>
+        <item>Good morning world</item>
+    </string-array>
 
     <!-- Onboarding Wake-up Flow -->
     <string name="onboarding_wakeup_title">When do you wake up?</string>

@@ -14,6 +14,7 @@ import com.coolapps.digital.alarm.clock.data.local.AlarmData
 import com.coolapps.digital.alarm.clock.data.local.AlarmDataValidationResult
 import com.coolapps.digital.alarm.clock.data.local.RepeatDays
 import com.coolapps.digital.alarm.clock.data.repository.AlarmSoundRepository
+import com.coolapps.digital.alarm.clock.domain.mission.MissionType
 import com.coolapps.digital.alarm.clock.domain.usecase.AlarmsController
 import com.coolapps.digital.alarm.clock.data.paywall.PaywallTriggerType
 import com.coolapps.digital.alarm.clock.presentation.util.permissions.PermissionUtils
@@ -350,6 +351,11 @@ class AlarmPickerViewModel @AssistedInject constructor(
 
 	fun updateMessage(newMessage: String) {
 		_uiState.update { it.copy(alarmData = it.alarmData.copy(message = newMessage)) }
+	}
+
+	fun onMissionSelected(mission: MissionType?) {
+		_uiState.update { it.copy(alarmData = it.alarmData.copy(mission = mission)) }
+		captureUiStateAndSendAnalytics(_uiState.value)
 	}
 
 	fun updateAlarmVolume(alarmVolume: Float?) {

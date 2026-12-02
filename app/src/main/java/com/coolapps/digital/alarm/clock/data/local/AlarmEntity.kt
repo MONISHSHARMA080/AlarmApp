@@ -4,6 +4,7 @@ import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import com.coolapps.digital.alarm.clock.domain.mission.MissionType
 import kotlinx.serialization.Serializable
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -22,7 +23,8 @@ data class AlarmData(
 	@ColumnInfo(name = "is_ready_to_use") val isReadyToUse: Boolean,
 	@ColumnInfo(name = "repeat_days", defaultValue = "NULL") val repeatDays: RepeatDays? = null,
 	@ColumnInfo(name = "alarm_volume", defaultValue = "NULL") val alarmVolume: Float? = null,
-	@ColumnInfo(name = "ring_duration_in_min", defaultValue = "2") val ringDurationInMin: Long = 2
+	@ColumnInfo(name = "ring_duration_in_min", defaultValue = "2") val ringDurationInMin: Long = 2,
+	@ColumnInfo(name = "mission", defaultValue = "NULL") val mission: MissionType? = null
 ){
 	private fun getDateTimeFormatted(time:Long):String{
 		return SimpleDateFormat("hh:mm a dd/MM/yyyy", Locale.getDefault()).format(time)

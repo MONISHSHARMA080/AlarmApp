@@ -2,10 +2,11 @@ package com.coolapps.digital.alarm.clock.presentation.trigger
 
 import android.content.Intent
 import android.os.Bundle
-import android.os.PowerManager
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -65,7 +66,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.IntentCompat
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.coolapps.digital.alarm.clock.R
 import com.coolapps.digital.alarm.clock.presentation.ExpressiveAlarmTheme
 import com.coolapps.digital.alarm.clock.presentation.logD
@@ -73,117 +74,79 @@ import com.coolapps.digital.alarm.clock.receiver.AlarmService
 import com.coolapps.digital.alarm.clock.util.Analytics
 import dagger.hilt.android.AndroidEntryPoint
 import jakarta.inject.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @AndroidEntryPoint
 class AlarmActivity : ComponentActivity() {
-    private var wakeLock: PowerManager.WakeLock? = null
-    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private lateinit var intentReceived: Intent
-    private val DEFAULT_RING_DURATION = 2.minutes
-    private var dismissIntent : Intent? = null
-	private var shouldDismissAlarm = false
+	private val viewModel: AlarmRingingViewModel by viewModels()
+	private var hasDismissedCurrentAlarm = false
 	@Inject lateinit var analytics: Analytics
 
-
-    override fun onCreate(savedInstanceState: Bundle?) {
+	override fun onCreate(savedInstanceState: Bundle?) {
 		logD("about to create a new alarm")
-        enableEdgeToEdge()
-        super.onCreate(savedInstanceState)
-		this.intentReceived = intent
-        setContent {
-            ExpressiveAlarmTheme {
-                var messageVarToSet by remember { mutableStateOf("") }
-                var intentData by remember { mutableStateOf<AlarmActivityIntentData?>(null)  }
-
-                LaunchedEffect(Unit) {
-                    intentData = this@AlarmActivity.parseTheIntent()
-                    val intentDataAccessed = intentData
-                    logD("the intent data we got from parsing is $intentData")
-                    if (intentDataAccessed !=  null ) {
-                        messageVarToSet = intentDataAccessed.message
-                    }
-                    logD("the message from intent we got is $messageVarToSet ")
-                }
-                LaunchedEffect(Unit) {
-                    if (dismissIntent == null) dismissIntent = makeDismissIntent()
-                }
-                TimeDisplay(
-                    onFinish = { stopAlarmAndFinish() },
-                    message = messageVarToSet
-                )
-            }
-        }
-        lifecycleScope.launch {
-			delay(parseTheIntent()?.ringDurationInMin?.minutes ?: DEFAULT_RING_DURATION)
-			stopAlarmAndFinish()
+		enableEdgeToEdge()
+		super.onCreate(savedInstanceState)
+		keepScreenON()
+		loadAlarmFromIntent(intent)
+		setContent {
+			ExpressiveAlarmTheme {
+				val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+				LaunchedEffect(uiState) {
+					if (uiState is AlarmRingingUiState.Dismissed) stopAlarmAndFinish()
+				}
+				BackHandler(enabled = true) {}
+				when (val state = uiState) {
+					AlarmRingingUiState.Loading,
+					AlarmRingingUiState.Dismissed -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
+					is AlarmRingingUiState.NormalRinging -> TimeDisplay(onFinish = viewModel::onStopNormalAlarm, message = state.message)
+					is AlarmRingingUiState.ShakeMission -> ShakeMissionScreen(state = state)
+					is AlarmRingingUiState.MathMission -> MathMissionScreen(
+						state = state,
+						onDigit = viewModel::onMathDigit,
+						onBackspace = viewModel::onMathBackspace,
+						onSubmit = viewModel::onMathSubmit,
+					)
+					is AlarmRingingUiState.TypingMission -> TypingMissionScreen(
+						state = state,
+						onInputChanged = viewModel::onTypingInputChanged,
+					)
+				}
+			}
 		}
-        lifecycleScope.launch(Dispatchers.Main) {keepScreenON()  }
-    }
+	}
 
-    /** this  function will get the message form the intent and will set it on the mutable State  that is  passed in */
-    private fun parseTheIntent(): AlarmActivityIntentData?{
-        val parsedIntentData = IntentCompat.getParcelableExtra(intent, "intentData", AlarmActivityIntentData::class.java)
-        logD("the message present in the intent is $parsedIntentData")
-        return parsedIntentData
-    }
+	private fun loadAlarmFromIntent(targetIntent: Intent) {
+		val parsed = IntentCompat.getParcelableExtra(targetIntent, "intentData", AlarmActivityIntentData::class.java)
+		val alarmId = targetIntent.getIntExtra("alarmIdInDb", parsed?.alarmIdInDb ?: -1)
+		viewModel.loadAlarm(
+			alarmId = alarmId,
+			fallbackMessage = parsed?.message.orEmpty(),
+			fallbackRingDurationInMin = parsed?.ringDurationInMin ?: 2L,
+			typingPhrasePool = resources.getStringArray(R.array.mission_typing_phrases).toList(),
+		)
+	}
 
-    override fun onNewIntent(intent: Intent) {
+	override fun onNewIntent(intent: Intent) {
 		logD("New Intent received in AlarmActivity")
 		super.onNewIntent(intent)
 		setIntent(intent)
-		this.intentReceived = intent
-		dismissIntent = null
-		// release wakelock if needed
-		wakeLock?.let { if (it.isHeld) it.release() }
-		// just finish and restart cleanly
-		finish()
-		startActivity(intent)
-    }
-
-    override fun onDestroy() {
-        runCatching {
-            super.onDestroy()
-            try {
-                wakeLock?.let {
-                    if (it.isHeld) {
-                        it.release()
-                    }
-                }
-            } catch (e: Exception) {
-                logD("Error releasing WakeLock in onDestroy: ${e.message}")
-            }
-            if (shouldDismissAlarm) {
-                dismissTheAlarm()
-            }
-            activityScope.cancel()
-        }.fold(onSuccess = {}, onFailure = {exception ->
-            logD("there is a exception while destroying the AlarmActivity ->  ${exception.message}\n-->$exception")
-        })
-    }
-	private fun makeDismissIntent(): Intent {
-		return Intent(this.intentReceived).apply {
-			action = AlarmService.ACTION_DISMISS_ALARM
-			setClass(this@AlarmActivity, AlarmService::class.java)
-		}
+		hasDismissedCurrentAlarm = false
+		loadAlarmFromIntent(intent)
 	}
-    private fun dismissTheAlarm(){
-        if (dismissIntent == null) dismissIntent = makeDismissIntent()
-        startService(dismissIntent)
-    }
 
 	private fun stopAlarmAndFinish() {
-		shouldDismissAlarm = true
+		if (!hasDismissedCurrentAlarm) {
+			hasDismissedCurrentAlarm = true
+			val dismissIntent = Intent(intent).apply {
+				action = AlarmService.ACTION_DISMISS_ALARM
+				setClass(this@AlarmActivity, AlarmService::class.java)
+			}
+			startService(dismissIntent)
+		}
 		finishAndRemoveTask()
 	}
 
