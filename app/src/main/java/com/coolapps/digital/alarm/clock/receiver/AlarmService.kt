@@ -28,6 +28,7 @@ import jakarta.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
@@ -96,8 +97,10 @@ class AlarmService: Service() {
 			val alarmData = alarmDao.getAlarmById(alarmIntentData.alarmIdInDb)
 			val soundUri = alarmData?.sound?.toUri() ?: getRandomAlarm()
 			val alarmVolume = alarmData?.alarmVolume
-			withContext(Dispatchers.Main){
-				playAlarm.play(soundUri, alarmVolume)
+			withContext(Dispatchers.Main) {
+				if (intentHashMap.containsKey(alarmIntentData.alarmIdInDb)) {
+					playAlarm.play(soundUri, alarmVolume)
+				}
 			}
 		}
         return START_REDELIVER_INTENT
@@ -187,6 +190,7 @@ class AlarmService: Service() {
 
     override fun onDestroy() {
         runCatching {
+            coroutineScope.cancel()
             playAlarm.destroy()
             super.onDestroy()
         }
@@ -251,10 +255,16 @@ class AlarmService: Service() {
                 .setContentText(if(intentData.message != "") intentData.message else "Alarm is ringing")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setContentIntent(fullScreenPendingIntent)
                 .setFullScreenIntent(fullScreenPendingIntent, true) // THE KEY STEP
-                .addAction(android.R.drawable.ic_delete, "Dismiss", dismissPendingIntent)
-                .setDeleteIntent(dismissPendingIntent)
+                .setOngoing(intentData.hasMission)
                 .setAutoCancel(false)
+                .apply {
+                    if (!intentData.hasMission) {
+                        addAction(android.R.drawable.ic_delete, "Dismiss", dismissPendingIntent)
+                        setDeleteIntent(dismissPendingIntent)
+                    }
+                }
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setDefaults(0)
                 .setSound(null)

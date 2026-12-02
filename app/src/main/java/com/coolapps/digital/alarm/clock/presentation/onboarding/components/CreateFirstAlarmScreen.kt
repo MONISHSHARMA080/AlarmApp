@@ -26,6 +26,7 @@ import com.coolapps.digital.alarm.clock.presentation.onboarding.ButtonState
 import com.coolapps.digital.alarm.clock.presentation.picker.AlarmEditorMode
 import com.coolapps.digital.alarm.clock.presentation.picker.AlarmPickerViewModel
 import com.coolapps.digital.alarm.clock.presentation.picker.NewAlarmScreen
+import com.coolapps.digital.alarm.clock.presentation.picker.missions.AlarmMission
 import com.coolapps.digital.alarm.clock.presentation.picker.missions.AlarmMissionListScreen
 import com.coolapps.digital.alarm.clock.presentation.picker.ringtone.ListAlarmSoundScreen
 
@@ -138,11 +139,14 @@ fun CreateFirstAlarmScreen(
 			}
 
 			CreateFirstAlarmStep.MissionList -> {
+				val pickerState by alarmPickerViewModel.uiState.collectAsStateWithLifecycle()
 				AlarmMissionListScreen(
 					onBack = {
 						currentStep = CreateFirstAlarmStep.Picker
 					},
 					onTrackEvent = { event, props -> alarmPickerViewModel.captureEvent(event, props) },
+					initialMission = pickerState.alarmData.mission?.let(AlarmMission::fromType),
+					onMissionConfirmed = alarmPickerViewModel::onMissionSelected,
 					showTopBar = false,
 					linearProgressBar = linearProgressBar
 				)

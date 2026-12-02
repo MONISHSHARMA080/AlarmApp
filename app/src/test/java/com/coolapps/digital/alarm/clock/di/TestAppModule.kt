@@ -14,6 +14,7 @@ import com.coolapps.digital.alarm.clock.error.ErrorHandler
 import com.coolapps.digital.alarm.clock.di.AppModule
 import com.coolapps.digital.alarm.clock.data.local.AlarmDao
 import com.coolapps.digital.alarm.clock.data.local.AlarmDatabase
+import com.coolapps.digital.alarm.clock.data.sensor.ShakeSensorSource
 import com.coolapps.digital.alarm.clock.util.Analytics
 import com.coolapps.digital.alarm.clock.util.NotificationHandler
 import dagger.Module
@@ -45,6 +46,10 @@ object TestAppModule {
 			db: AlarmDatabase
 	): AlarmDao =
 		db.alarmDao()
+
+	@Provides
+	@Singleton
+	fun provideShakeSensorSource(): ShakeSensorSource = ShakeSensorSource { null }
 
 	@Provides
 	@Singleton

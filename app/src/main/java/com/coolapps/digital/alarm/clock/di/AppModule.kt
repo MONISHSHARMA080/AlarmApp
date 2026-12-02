@@ -13,6 +13,9 @@ import com.coolapps.digital.alarm.clock.data.preferences.SettingsSerializer
 import com.coolapps.digital.alarm.clock.error.ErrorHandler
 import com.coolapps.digital.alarm.clock.data.local.AlarmDao
 import com.coolapps.digital.alarm.clock.data.local.AlarmDatabase
+import com.coolapps.digital.alarm.clock.data.local.MIGRATION_1_2
+import com.coolapps.digital.alarm.clock.data.sensor.AndroidShakeSensorSource
+import com.coolapps.digital.alarm.clock.data.sensor.ShakeSensorSource
 import com.coolapps.digital.alarm.clock.data.repository.AlarmRepositoryImpl
 import com.coolapps.digital.alarm.clock.domain.repository.AlarmRepository
 import com.coolapps.digital.alarm.clock.util.Analytics
@@ -40,7 +43,7 @@ object AppModule {
 			name = "alarm-database"
 		)
 			.setDriver(AndroidSQLiteDriver())
-			.fallbackToDestructiveMigration(dropAllTables = true)
+			.addMigrations(MIGRATION_1_2)
 			.build()
 	}
 
@@ -60,6 +63,10 @@ object AppModule {
 	@Provides
 	@Singleton
 	fun provideAlarmRepository(repository: AlarmRepositoryImpl): AlarmRepository = repository
+
+	@Provides
+	@Singleton
+	fun provideShakeSensorSource(source: AndroidShakeSensorSource): ShakeSensorSource = source
 
 
 	@Provides
