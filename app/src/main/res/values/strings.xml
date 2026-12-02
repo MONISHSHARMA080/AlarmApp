@@ -288,6 +288,8 @@
     <string name="stop_button">Stop</string>
     <string name="alarm_missions_clear_button">Remove mission</string>
     <string name="mission_progress_counter">%1$d / %2$d</string>
+    <string name="mission_shake_cue">Shake to stop</string>
+    <string name="mission_shake_remaining_desc">%1$d shakes remaining</string>
     <string name="mission_math_answer_hint">Enter answer</string>
     <string name="mission_math_wrong_answer">Try again</string>
     <string name="mission_math_backspace_desc">Delete digit</string>
