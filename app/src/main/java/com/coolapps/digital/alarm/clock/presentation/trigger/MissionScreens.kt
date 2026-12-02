@@ -1,13 +1,19 @@
 package com.coolapps.digital.alarm.clock.presentation.trigger
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,71 +23,72 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Backspace
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.coolapps.digital.alarm.clock.R
-import com.coolapps.digital.alarm.clock.presentation.picker.missions.AlarmMission
-import com.coolapps.digital.alarm.clock.presentation.picker.missions.MissionIllustration
-import com.coolapps.digital.alarm.clock.presentation.picker.missions.expressiveAccentContainerColor
-import com.coolapps.digital.alarm.clock.presentation.picker.missions.expressiveBackdropShape
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
 
-private val KEYPAD_ROWS = listOf("123", "456", "789")
-private val SHELL_MAX_WIDTH = 520.dp
-private val MATH_MAX_WIDTH = 460.dp
-private val SCREEN_PADDING_H = 24.dp
-private val SCREEN_PADDING_V = 16.dp
-private val CONTENT_SPACING = 16.dp
-private val PILL_PADDING_H = 16.dp
+internal val MISSION_MAX_WIDTH = 520.dp
+internal val MISSION_SCREEN_PADDING_H = 24.dp
+internal val MISSION_SCREEN_PADDING_V = 16.dp
+private val PILL_PADDING_H = 14.dp
 private val PILL_PADDING_V = 6.dp
-private val CARD_RADIUS = 20.dp
-private val FIELD_RADIUS = 18.dp
-private val KEY_HEIGHT = 60.dp
-private val KEY_SPACING = 10.dp
-private val ANSWER_BOX_HEIGHT = 68.dp
-private val PROGRESS_HEIGHT = 14.dp
-private val PROGRESS_RADIUS = 7.dp
-private val BADGE_SIZE = 144.dp
-private val ILLUSTRATION_WIDTH = 124.dp
-private val ILLUSTRATION_HEIGHT = 108.dp
-private val PHRASE_PADDING_H = 20.dp
-private val PHRASE_PADDING_V = 24.dp
+private val STEP_BAR_HEIGHT = 6.dp
+private val STEP_BAR_GAP = 6.dp
+private val TOP_BAR_SPACING = 10.dp
+private val TOP_BAR_ROW_GAP = 12.dp
+private val SHAKE_EMBLEM_SIZE = 216.dp
+private val SHAKE_RING_BASE_SIZE = 248.dp
+private val SHAKE_COUNTER_FONT_SIZE = 76.sp
+private val SHAKE_CUE_PADDING_BOTTOM = 16.dp
+private const val SHAKE_JOLT_DEGREES = 9f
+private const val SHAKE_PROGRESS_ROTATION = 45f
+private const val SHAKE_PULSE_SCALE = 0.12f
+private const val SHAKE_WAVE_BASE_DP = 10f
+private const val SHAKE_WAVE_JOLT_DP = 14f
+private const val SHAKE_WAVE_MIN_FACTOR = 0.35f
+private const val SHAKE_WAVE_EDGE_FACTOR = 0.65f
+private const val SHAKE_WAVE_MIDPOINT = 0.5f
+private const val SHAKE_WAVE_PHASE_STEP = 1.15f
+private const val SHAKE_WAVE_JOLT_PHASE = 1.4f
+private const val SHAKE_WAVE_SAMPLES = 36
+private const val SHAKE_IDLE_CUE_ALPHA = 0.85f
+private const val SHAKE_ACTIVE_CUE_ALPHA = 0.45f
+private const val RING_EXPANSION_FACTOR = 0.22f
+private const val RING_MAX_ALPHA = 0.45f
+private const val RING_MIN_PULSE = 0.01f
+private const val RING_STROKE_DP = 4f
+private const val ACTIVE_STEP_ALPHA = 0.45f
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -90,352 +97,293 @@ fun ShakeMissionScreen(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
-    val progress by animateFloatAsState(
-        targetValue = (state.currentShakes.toFloat() / state.targetShakes).coerceIn(0f, 1f),
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+    val rawProgress = (state.currentShakes.toFloat() / state.targetShakes).coerceIn(0f, 1f)
+    val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val defaultSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val animatedProgress by animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = spatialSpec,
         label = "shakeProgress",
     )
+    val jolt = remember { Animatable(0f) }
+    val pulse = remember { Animatable(0f) }
+
     LaunchedEffect(state.currentShakes) {
-        if (state.currentShakes > 0) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-    }
-
-    MissionScreenShell(message = state.message, modifier = modifier) {
-        Box(modifier = Modifier.size(BADGE_SIZE), contentAlignment = Alignment.Center) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        color = AlarmMission.SHAKE.expressiveAccentContainerColor(),
-                        shape = AlarmMission.SHAKE.expressiveBackdropShape(),
-                    ),
-            )
-            MissionIllustration(
-                mission = AlarmMission.SHAKE,
-                isSelected = true,
-                modifier = Modifier.size(width = ILLUSTRATION_WIDTH, height = ILLUSTRATION_HEIGHT),
-            )
-        }
-        Text(
-            text = stringResource(R.string.mission_shake_title),
-            style = MaterialTheme.typography.headlineMediumEmphasized,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = stringResource(R.string.mission_progress_counter, state.currentShakes, state.targetShakes),
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(PROGRESS_HEIGHT)
-                .clip(RoundedCornerShape(PROGRESS_RADIUS)),
-        )
-        Text(
-            text = stringResource(R.string.mission_shake_desc),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-fun MathMissionScreen(
-    state: AlarmRingingUiState.MathMission,
-    onDigit: (Char) -> Unit,
-    onBackspace: () -> Unit,
-    onSubmit: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val borderColor = if (state.isWrongAnswer) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
-    }
-    MissionScreenShell(
-        message = state.message,
-        progress = state.currentProblemIndex + 1 to state.totalProblems,
-        maxWidth = MATH_MAX_WIDTH,
-        modifier = modifier,
-    ) {
-        Text(
-            text = state.expression,
-            style = MaterialTheme.typography.displayMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        Surface(
-            shape = RoundedCornerShape(CARD_RADIUS),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(2.dp, borderColor),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(ANSWER_BOX_HEIGHT),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = state.input.ifEmpty { stringResource(R.string.mission_math_answer_hint) },
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = if (state.input.isEmpty()) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                )
+        if (state.currentShakes > 0) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            launch {
+                jolt.snapTo(if (state.currentShakes % 2 == 0) 1f else -1f)
+                jolt.animateTo(0f, animationSpec = spatialSpec)
+            }
+            launch {
+                pulse.snapTo(1f)
+                pulse.animateTo(0f, animationSpec = defaultSpatialSpec)
             }
         }
-        if (state.isWrongAnswer) {
-            Text(
-                text = stringResource(R.string.mission_math_wrong_answer),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        MathKeypad(
-            canSubmit = state.input.isNotEmpty(),
-            onDigit = onDigit,
-            onBackspace = onBackspace,
-            onSubmit = onSubmit,
-        )
     }
-}
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun TypingMissionScreen(
-    state: AlarmRingingUiState.TypingMission,
-    onInputChanged: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val trimmed = state.input.trimStart()
-    val hasError = trimmed.length > state.targetPhrase.length ||
-        trimmed.indices.any { i -> !trimmed[i].equals(state.targetPhrase[i], ignoreCase = true) }
-
-    MissionScreenShell(
-        message = state.message,
-        progress = state.currentPhraseIndex + 1 to state.totalPhrases,
-        modifier = modifier,
-    ) {
-        Text(
-            text = stringResource(R.string.mission_typing_title),
-            style = MaterialTheme.typography.headlineMediumEmphasized,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Surface(
-            shape = RoundedCornerShape(CARD_RADIUS),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = buildHighlightedPhrase(target = state.targetPhrase, input = trimmed),
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = PHRASE_PADDING_H, vertical = PHRASE_PADDING_V),
-            )
-        }
-        OutlinedTextField(
-            value = state.input,
-            onValueChange = onInputChanged,
-            isError = hasError,
-            placeholder = { Text(text = stringResource(R.string.mission_typing_input_hint)) },
-            singleLine = true,
-            shape = RoundedCornerShape(FIELD_RADIUS),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(onDone = { onInputChanged(state.input) }),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun MissionScreenShell(
-    message: String,
-    modifier: Modifier = Modifier,
-    progress: Pair<Int, Int>? = null,
-    maxWidth: Dp = SHELL_MAX_WIDTH,
-    content: @Composable ColumnScope.() -> Unit,
-) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets.safeDrawing,
         containerColor = MaterialTheme.colorScheme.surface,
     ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            ShakeRisingBackdrop(
+                progress = animatedProgress,
+                jolt = jolt.value,
+                shakeCount = state.currentShakes,
+                fillColor = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.fillMaxSize(),
+            )
+            ShakeMissionContent(
+                state = state,
+                progress = animatedProgress,
+                jolt = jolt.value,
+                pulse = pulse.value,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShakeMissionContent(
+    state: AlarmRingingUiState.ShakeMission,
+    progress: Float,
+    jolt: Float,
+    pulse: Float,
+    modifier: Modifier = Modifier,
+) {
+    val remaining = (state.targetShakes - state.currentShakes).coerceAtLeast(0)
+    Column(
+        modifier = modifier.padding(horizontal = MISSION_SCREEN_PADDING_H, vertical = MISSION_SCREEN_PADDING_V),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        MissionTopBar(
+            currentStep = state.currentShakes,
+            totalSteps = state.targetShakes,
+            message = state.message,
+            showStepBar = false,
+            modifier = Modifier.widthIn(max = MISSION_MAX_WIDTH),
+        )
+        ShakeHeroCounter(
+            remaining = remaining,
+            progress = progress,
+            jolt = jolt,
+            pulse = pulse,
+        )
+        ShakeBottomCue(hasStarted = state.currentShakes > 0)
+    }
+}
+
+@Composable
+private fun ShakeRisingBackdrop(
+    progress: Float,
+    jolt: Float,
+    shakeCount: Int,
+    fillColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        if (progress <= 0f) return@Canvas
+        val fillTop = size.height * (1f - progress)
+        val edgeFade = (1f - abs(progress - SHAKE_WAVE_MIDPOINT) * 2f).coerceIn(0f, 1f)
+        val baseAmp = SHAKE_WAVE_BASE_DP.dp.toPx() + abs(jolt) * SHAKE_WAVE_JOLT_DP.dp.toPx()
+        val waveAmp = baseAmp * (SHAKE_WAVE_MIN_FACTOR + SHAKE_WAVE_EDGE_FACTOR * edgeFade)
+        val phase = shakeCount * SHAKE_WAVE_PHASE_STEP + jolt * SHAKE_WAVE_JOLT_PHASE
+        val path = Path().apply {
+            moveTo(0f, size.height)
+            lineTo(0f, fillTop)
+            for (step in 0..SHAKE_WAVE_SAMPLES) {
+                val fraction = step.toFloat() / SHAKE_WAVE_SAMPLES
+                val x = size.width * fraction
+                val y = fillTop + sin(fraction * 2.0 * PI + phase).toFloat() * waveAmp
+                lineTo(x, y)
+            }
+            lineTo(size.width, size.height)
+            close()
+        }
+        drawPath(path = path, color = fillColor)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ShakeHeroCounter(
+    remaining: Int,
+    progress: Float,
+    jolt: Float,
+    pulse: Float,
+    modifier: Modifier = Modifier,
+) {
+    val remainingDesc = stringResource(R.string.mission_shake_remaining_desc, remaining)
+    val slideSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
+    val fadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+
+    Box(
+        modifier = modifier
+            .size(SHAKE_RING_BASE_SIZE)
+            .semantics(mergeDescendants = true) { contentDescription = remainingDesc },
+        contentAlignment = Alignment.Center,
+    ) {
+        ShakeRippleRing(pulse = pulse, modifier = Modifier.fillMaxSize())
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = SCREEN_PADDING_H, vertical = SCREEN_PADDING_V),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = maxWidth)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(CONTENT_SPACING),
-            ) {
-                if (progress != null) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.mission_progress_counter, progress.first, progress.second),
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = PILL_PADDING_H, vertical = PILL_PADDING_V),
-                        )
-                    }
+                .size(SHAKE_EMBLEM_SIZE)
+                .graphicsLayer {
+                    val scale = 1f + pulse * SHAKE_PULSE_SCALE
+                    scaleX = scale
+                    scaleY = scale
+                    rotationZ = progress * SHAKE_PROGRESS_ROTATION + jolt * SHAKE_JOLT_DEGREES
                 }
-                if (message.isNotEmpty()) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-private fun MathKeypad(
-    canSubmit: Boolean,
-    onDigit: (Char) -> Unit,
-    onBackspace: () -> Unit,
-    onSubmit: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val view = LocalView.current
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(KEY_SPACING)) {
-        KEYPAD_ROWS.forEach { row ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KEY_SPACING)) {
-                row.forEach { digit ->
-                    MathDigitKey(
-                        digit = digit,
-                        onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            onDigit(digit)
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-        MathKeypadBottomRow(
-            canSubmit = canSubmit,
-            onDigit = onDigit,
-            onBackspace = onBackspace,
-            onSubmit = onSubmit,
+                .background(
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = MaterialShapes.SoftBurst.toShape(),
+                ),
         )
-    }
-}
-
-@Composable
-private fun MathKeypadBottomRow(
-    canSubmit: Boolean,
-    onDigit: (Char) -> Unit,
-    onBackspace: () -> Unit,
-    onSubmit: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val view = LocalView.current
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KEY_SPACING)) {
-        FilledTonalButton(
-            onClick = {
-                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                onBackspace()
+        AnimatedContent(
+            targetState = remaining,
+            transitionSpec = {
+                (slideInVertically(animationSpec = slideSpec) { height -> height / 2 } + fadeIn(fadeSpec))
+                    .togetherWith(
+                        slideOutVertically(animationSpec = slideSpec) { height -> -height / 2 } + fadeOut(fadeSpec),
+                    )
             },
-            shape = RoundedCornerShape(CARD_RADIUS),
-            modifier = Modifier.weight(1f).height(KEY_HEIGHT),
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.Backspace,
-                contentDescription = stringResource(R.string.mission_math_backspace_desc),
-            )
-        }
-        MathDigitKey(
-            digit = '0',
-            onClick = {
-                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                onDigit('0')
-            },
-            modifier = Modifier.weight(1f),
-        )
-        Button(
-            onClick = {
-                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                onSubmit()
-            },
-            enabled = canSubmit,
-            shape = RoundedCornerShape(CARD_RADIUS),
-            modifier = Modifier.weight(1f).height(KEY_HEIGHT),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = stringResource(R.string.mission_math_submit_desc),
+            label = "shakeRemainingCount",
+        ) { count ->
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = SHAKE_COUNTER_FONT_SIZE,
+                    lineHeight = SHAKE_COUNTER_FONT_SIZE,
+                    fontWeight = FontWeight.Black,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onPrimary,
             )
         }
     }
 }
 
 @Composable
-private fun MathDigitKey(
-    digit: Char,
-    onClick: () -> Unit,
+private fun ShakeRippleRing(
+    pulse: Float,
     modifier: Modifier = Modifier,
 ) {
-    FilledTonalButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(CARD_RADIUS),
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        modifier = modifier.height(KEY_HEIGHT),
+    val ringColor = MaterialTheme.colorScheme.primary
+    Canvas(modifier = modifier) {
+        if (pulse > RING_MIN_PULSE) {
+            val expand = 1f - pulse
+            val baseRadius = SHAKE_EMBLEM_SIZE.toPx() / 2f
+            val radius = baseRadius + expand * baseRadius * RING_EXPANSION_FACTOR
+            drawCircle(
+                color = ringColor.copy(alpha = pulse * RING_MAX_ALPHA),
+                radius = radius,
+                style = Stroke(width = RING_STROKE_DP.dp.toPx()),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ShakeBottomCue(
+    hasStarted: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val alpha by animateFloatAsState(
+        targetValue = if (hasStarted) SHAKE_ACTIVE_CUE_ALPHA else SHAKE_IDLE_CUE_ALPHA,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "shakeCueAlpha",
+    )
+    Text(
+        text = stringResource(R.string.mission_shake_cue),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .padding(bottom = SHAKE_CUE_PADDING_BOTTOM)
+            .graphicsLayer { this.alpha = alpha },
+    )
+}
+
+@Composable
+internal fun MissionTopBar(
+    currentStep: Int,
+    totalSteps: Int,
+    message: String,
+    modifier: Modifier = Modifier,
+    showStepBar: Boolean = true,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(TOP_BAR_SPACING),
     ) {
-        Text(
-            text = digit.toString(),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Medium,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (showStepBar) Arrangement.spacedBy(TOP_BAR_ROW_GAP) else Arrangement.Center,
+        ) {
+            if (showStepBar) {
+                MissionStepBar(
+                    completedCount = (currentStep - 1).coerceAtLeast(0),
+                    activeIndex = (currentStep - 1).coerceAtLeast(0),
+                    totalSteps = totalSteps.coerceAtLeast(1),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Text(
+                    text = stringResource(R.string.mission_progress_counter, currentStep, totalSteps),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    modifier = Modifier.padding(horizontal = PILL_PADDING_H, vertical = PILL_PADDING_V),
+                )
+            }
+        }
+        if (message.isNotEmpty()) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
-@ReadOnlyComposable
 @Composable
-private fun buildHighlightedPhrase(
-    target: String,
-    input: String,
-): AnnotatedString {
-    val matchedColor = MaterialTheme.colorScheme.primary
-    val mismatchColor = MaterialTheme.colorScheme.error
-    val pendingColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-    return buildAnnotatedString {
-        target.forEachIndexed { index, targetChar ->
-            val typedChar = input.getOrNull(index)
+private fun MissionStepBar(
+    completedCount: Int,
+    activeIndex: Int,
+    totalSteps: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(STEP_BAR_GAP),
+    ) {
+        for (index in 0 until totalSteps) {
             val color = when {
-                typedChar == null -> pendingColor
-                typedChar.equals(targetChar, ignoreCase = true) -> matchedColor
-                else -> mismatchColor
+                index < completedCount -> MaterialTheme.colorScheme.primary
+                index == activeIndex -> MaterialTheme.colorScheme.primary.copy(alpha = ACTIVE_STEP_ALPHA)
+                else -> MaterialTheme.colorScheme.surfaceContainerHighest
             }
-            withStyle(SpanStyle(color = color)) {
-                append(targetChar)
-            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(STEP_BAR_HEIGHT)
+                    .clip(CircleShape)
+                    .background(color),
+            )
         }
     }
 }
