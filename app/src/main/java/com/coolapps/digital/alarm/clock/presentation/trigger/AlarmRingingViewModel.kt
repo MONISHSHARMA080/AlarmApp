@@ -96,28 +96,20 @@ class AlarmRingingViewModel @Inject constructor(
         if (_uiState.value is AlarmRingingUiState.NormalRinging) dismissAlarm()
     }
 
-    fun onMathDigit(digit: Char) {
+    fun onMathInputChanged(rawInput: String) {
+        val sanitized = rawInput.filter(Char::isDigit).take(MAX_MATH_INPUT_LENGTH)
         _uiState.update { state ->
-            if (state !is AlarmRingingUiState.MathMission || state.input.length >= MAX_MATH_INPUT_LENGTH) {
+            if (state !is AlarmRingingUiState.MathMission || sanitized == state.input) {
                 state
             } else {
-                state.copy(input = state.input + digit, isWrongAnswer = false)
-            }
-        }
-    }
-
-    fun onMathBackspace() {
-        _uiState.update { state ->
-            if (state !is AlarmRingingUiState.MathMission || state.input.isEmpty()) {
-                state
-            } else {
-                state.copy(input = state.input.dropLast(1), isWrongAnswer = false)
+                state.copy(input = sanitized, isWrongAnswer = false)
             }
         }
     }
 
     fun onMathSubmit() {
         val state = _uiState.value as? AlarmRingingUiState.MathMission ?: return
+        if (state.input.isEmpty()) return
         val expected = mathProblems.getOrNull(state.currentProblemIndex)?.answer ?: return
         if (state.input.toIntOrNull() != expected) {
             _uiState.value = state.copy(input = "", isWrongAnswer = true)
