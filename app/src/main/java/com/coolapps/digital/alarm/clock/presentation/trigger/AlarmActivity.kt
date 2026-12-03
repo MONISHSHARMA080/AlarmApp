@@ -106,8 +106,7 @@ class AlarmActivity : ComponentActivity() {
 					is AlarmRingingUiState.ShakeMission -> ShakeMissionScreen(state = state)
 					is AlarmRingingUiState.MathMission -> MathMissionScreen(
 						state = state,
-						onDigit = viewModel::onMathDigit,
-						onBackspace = viewModel::onMathBackspace,
+                        onInputChange = viewModel::onMathInputChanged,
 						onSubmit = viewModel::onMathSubmit,
 					)
 					is AlarmRingingUiState.TypingMission -> TypingMissionScreen(
