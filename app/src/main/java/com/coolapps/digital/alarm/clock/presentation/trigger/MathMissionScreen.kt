@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.coolapps.digital.alarm.clock.R
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val MATH_MAX_WIDTH = 440.dp
@@ -355,17 +356,17 @@ private fun UnifiedMathAnswerField(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val textFieldState = rememberTextFieldState(initialText = fieldState.input)
+    val latestInput by rememberUpdatedState(fieldState.input)
     val latestOnInputChange by rememberUpdatedState(onInputChange)
     val imeAction = if (fieldState.isLastProblem) ImeAction.Done else ImeAction.Next
 
-    LaunchedEffect(fieldState.input) {
-        if (textFieldState.text.toString() != fieldState.input) {
-            textFieldState.setTextAndPlaceCursorAtEnd(fieldState.input)
-        }
-    }
     LaunchedEffect(textFieldState) {
-        snapshotFlow { textFieldState.text.toString() }
-            .collect { currentText -> latestOnInputChange(currentText) }
+        launch {
+            snapshotFlow { latestInput }.collect { input ->
+                if (textFieldState.text.toString() != input) textFieldState.setTextAndPlaceCursorAtEnd(input)
+            }
+        }
+        snapshotFlow { textFieldState.text.toString() }.collect { text -> latestOnInputChange(text) }
     }
 
     BasicTextField(
