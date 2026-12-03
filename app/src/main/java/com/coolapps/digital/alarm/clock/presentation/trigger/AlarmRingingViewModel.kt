@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.minutes
 
-private const val MAX_MATH_INPUT_LENGTH = 6
+internal const val MAX_MATH_INPUT_LENGTH = 6
 
 @HiltViewModel
 class AlarmRingingViewModel @Inject constructor(

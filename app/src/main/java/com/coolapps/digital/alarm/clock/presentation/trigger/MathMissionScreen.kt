@@ -33,8 +33,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -53,8 +56,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -69,11 +74,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -103,6 +106,12 @@ private const val ERROR_SHAKE_DP = 8f
 private const val ERROR_SHAKE_STEP_MS = 45
 private const val SLIDE_DISTANCE_DIVISOR = 3
 
+private val MATH_INPUT_TRANSFORMATION = InputTransformation {
+    if (length > MAX_MATH_INPUT_LENGTH || asCharSequence().any { ch -> !ch.isDigit() }) {
+        revertAllChanges()
+    }
+}
+
 private data class MathFieldState(
     val input: String,
     val isFocused: Boolean,
@@ -115,7 +124,7 @@ private data class MathFieldState(
 @Composable
 fun MathMissionScreen(
     state: AlarmRingingUiState.MathMission,
-    onInputChanged: (String) -> Unit,
+    onInputChange: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -153,7 +162,7 @@ fun MathMissionScreen(
         MathMissionContent(
             state = state,
             shakeOffsetDp = { shakeOffset.value },
-            onInputChanged = onInputChanged,
+            onInputChange = onInputChange,
             onSubmit = onSubmit,
             modifier = Modifier
                 .fillMaxSize()
@@ -166,7 +175,7 @@ fun MathMissionScreen(
 private fun MathMissionContent(
     state: AlarmRingingUiState.MathMission,
     shakeOffsetDp: () -> Float,
-    onInputChanged: (String) -> Unit,
+    onInputChange: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -199,7 +208,7 @@ private fun MathMissionContent(
                     state = state,
                     fieldHeight = fieldHeight,
                     shakeOffsetDp = shakeOffsetDp,
-                    onInputChanged = onInputChanged,
+                    onInputChange = onInputChange,
                     onSubmit = onSubmit,
                 )
             } else {
@@ -209,7 +218,7 @@ private fun MathMissionContent(
                     state = state,
                     fieldHeight = fieldHeight,
                     shakeOffsetDp = shakeOffsetDp,
-                    onInputChanged = onInputChanged,
+                    onInputChange = onInputChange,
                     onSubmit = onSubmit,
                 )
             }
@@ -222,7 +231,7 @@ private fun MathLandscapeStage(
     state: AlarmRingingUiState.MathMission,
     fieldHeight: Dp,
     shakeOffsetDp: () -> Float,
-    onInputChanged: (String) -> Unit,
+    onInputChange: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -240,7 +249,7 @@ private fun MathLandscapeStage(
             state = state,
             fieldHeight = fieldHeight,
             shakeOffsetDp = shakeOffsetDp,
-            onInputChanged = onInputChanged,
+            onInputChange = onInputChange,
             onSubmit = onSubmit,
             modifier = Modifier.weight(1f),
         )
@@ -280,7 +289,7 @@ private fun MathInputSection(
     state: AlarmRingingUiState.MathMission,
     fieldHeight: Dp,
     shakeOffsetDp: () -> Float,
-    onInputChanged: (String) -> Unit,
+    onInputChange: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -312,8 +321,8 @@ private fun MathInputSection(
             UnifiedMathAnswerField(
                 fieldState = fieldState,
                 shakeOffsetDp = shakeOffsetDp,
-                onFocusChanged = { focused -> isFocused = focused },
-                onInputChanged = onInputChanged,
+                onFocusChange = { focused -> isFocused = focused },
+                onInputChange = onInputChange,
                 onSubmit = onSubmit,
                 modifier = Modifier.weight(1f),
             )
@@ -337,43 +346,44 @@ private fun MathInputSection(
 private fun UnifiedMathAnswerField(
     fieldState: MathFieldState,
     shakeOffsetDp: () -> Float,
-    onFocusChanged: (Boolean) -> Unit,
-    onInputChanged: (String) -> Unit,
+    onFocusChange: (Boolean) -> Unit,
+    onInputChange: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val textFieldValue = TextFieldValue(
-        text = fieldState.input,
-        selection = TextRange(fieldState.input.length),
-    )
+    val textFieldState = rememberTextFieldState(initialText = fieldState.input)
+    val latestOnInputChange by rememberUpdatedState(onInputChange)
     val imeAction = if (fieldState.isLastProblem) ImeAction.Done else ImeAction.Next
-    val submitIfReady = {
-        if (fieldState.input.isNotEmpty()) {
-            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            onSubmit()
+
+    LaunchedEffect(fieldState.input) {
+        if (textFieldState.text.toString() != fieldState.input) {
+            textFieldState.setTextAndPlaceCursorAtEnd(fieldState.input)
         }
+    }
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }
+            .collect { currentText -> latestOnInputChange(currentText) }
     }
 
     BasicTextField(
-        value = textFieldValue,
-        onValueChange = { updated -> onInputChanged(updated.text) },
-        singleLine = true,
+        state = textFieldState,
+        inputTransformation = MATH_INPUT_TRANSFORMATION,
+        lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(Color.Transparent),
         textStyle = MaterialTheme.typography.headlineLarge.copy(color = Color.Transparent),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number,
-            imeAction = imeAction,
-        ),
-        keyboardActions = KeyboardActions(
-            onDone = { submitIfReady() },
-            onNext = { submitIfReady() },
-        ),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = imeAction),
+        onKeyboardAction = { _ ->
+            if (fieldState.input.isNotEmpty()) {
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                onSubmit()
+            }
+        },
         modifier = modifier
             .focusRequester(focusRequester)
-            .onFocusChanged { focusState -> onFocusChanged(focusState.isFocused) }
+            .onFocusChanged { focusState -> onFocusChange(focusState.isFocused) }
             .pointerInput(fieldState.isFocused) {
                 detectTapGestures {
                     if (fieldState.isFocused) {
@@ -384,7 +394,7 @@ private fun UnifiedMathAnswerField(
                     }
                 }
             },
-        decorationBox = { innerTextField ->
+        decorator = { innerTextField ->
             MathAnswerSurface(
                 fieldState = fieldState,
                 shakeOffsetDp = shakeOffsetDp,
