@@ -77,7 +77,6 @@ class MainActivity : ComponentActivity() {
 		setIntent(intent)
 		if (analytics.isEnabled) {
 			PostHogAndroid.capturePushNotificationOpened(intent)
-			intent.removeExtra(NotificationHandler.EXTRA_GOOGLE_MESSAGE_ID)
 		}
 	}
 
