@@ -30,9 +30,14 @@ data class AlarmData(
 		return SimpleDateFormat("hh:mm a dd/MM/yyyy", Locale.getDefault()).format(time)
 	}
 	override fun toString(): String {
+        val soundStr = sound ?: "null"
+        val repeatDaysStr = repeatDays?.toString() ?: "null"
+        val alarmVolumeStr = alarmVolume?.toString() ?: "null"
+        val missionStr = mission?.name ?: "none"
         return "AlarmData: alarmTime:${getDateTimeFormatted(alarmTime)}, message:$message " +
-            "ringDurationInMin:$ringDurationInMin alarmSoundUri:$sound repeatDays:$repeatDays, " +
-            "id:$id, isREadyToUse:$isReadyToUse, alarmVolume:$alarmVolume, mission:$mission"
+            "ringDurationInMin:$ringDurationInMin alarmSoundUri:$soundStr " +
+            "repeatDays:$repeatDaysStr, id:$id, isREadyToUse:$isReadyToUse, " +
+            "alarmVolume:$alarmVolumeStr, mission:$missionStr"
 	}
 
 	val alarmTimeCalendar: Calendar get() = Calendar.getInstance().apply { timeInMillis = alarmTime }
