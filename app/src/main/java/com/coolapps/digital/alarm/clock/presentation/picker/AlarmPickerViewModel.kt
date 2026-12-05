@@ -192,6 +192,7 @@ class AlarmPickerViewModel @AssistedInject constructor(
 				"validation error message" to state.validationResult.toString(),
 				"ui_state" to uiState.value.toString(),
 				"did user choose random alarmSound" to (state.alarmData.sound == null),
+                "selected mission" to (state.alarmData.mission?.name ?: "none"),
 				"notification permission granted" to isNotificationsEnabled
 			)
 		)
