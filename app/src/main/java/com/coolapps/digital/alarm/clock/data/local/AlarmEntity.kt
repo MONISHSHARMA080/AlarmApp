@@ -30,7 +30,9 @@ data class AlarmData(
 		return SimpleDateFormat("hh:mm a dd/MM/yyyy", Locale.getDefault()).format(time)
 	}
 	override fun toString(): String {
-		return "AlarmData: alarmTime:${getDateTimeFormatted(alarmTime)}, message:$message ringDurationInMin:$ringDurationInMin alarmSoundUri:$sound repeatDays:$repeatDays, id:$id, isREadyToUse:$isReadyToUse, alarmVolume:$alarmVolume"
+        return "AlarmData: alarmTime:${getDateTimeFormatted(alarmTime)}, message:$message " +
+            "ringDurationInMin:$ringDurationInMin alarmSoundUri:$sound repeatDays:$repeatDays, " +
+            "id:$id, isREadyToUse:$isReadyToUse, alarmVolume:$alarmVolume, mission:$mission"
 	}
 
 	val alarmTimeCalendar: Calendar get() = Calendar.getInstance().apply { timeInMillis = alarmTime }
