@@ -17,9 +17,22 @@ private val MUL_RANGE = 3..12
 
 @Serializable
 enum class MissionType {
+    RANDOM,
     SHAKE,
     MATH,
     TYPING,
+    ;
+
+    fun resolveConcrete(includeShake: Boolean = true, random: Random = Random.Default): MissionType {
+        if (this != RANDOM) return this
+        val pool = if (includeShake) CONCRETE_MISSIONS else NON_SHAKE_MISSIONS
+        return pool[random.nextInt(pool.size)]
+    }
+
+    companion object {
+        val CONCRETE_MISSIONS: List<MissionType> = listOf(SHAKE, MATH, TYPING)
+        val NON_SHAKE_MISSIONS: List<MissionType> = listOf(MATH, TYPING)
+    }
 }
 
 data class AccelSample(

@@ -67,9 +67,21 @@ class AlarmRingingViewModel @Inject constructor(
                 delay(durationMin.minutes)
                 dismissAlarm()
             }
-            when (alarm?.mission) {
-                null -> _uiState.value = AlarmRingingUiState.NormalRinging(message)
-                MissionType.SHAKE -> startShakeMission(message)
+            val configuredMission = alarm?.mission
+            val resolvedMission = if (configuredMission == MissionType.RANDOM) {
+                configuredMission.resolveConcrete(includeShake = shakeSensorSource.accelerometerSamples() != null)
+            } else {
+                configuredMission
+            }
+            when (resolvedMission) {
+                null, MissionType.RANDOM -> {
+                    _uiState.value = AlarmRingingUiState.NormalRinging(message)
+                }
+
+                MissionType.SHAKE -> {
+                    startShakeMission(message)
+                }
+
                 MissionType.MATH -> {
                     mathProblems = generateMathProblems(DEFAULT_MATH_PROBLEMS)
                     _uiState.value = AlarmRingingUiState.MathMission(
@@ -79,6 +91,7 @@ class AlarmRingingViewModel @Inject constructor(
                         expression = mathProblems.first().expression,
                     )
                 }
+
                 MissionType.TYPING -> {
                     typingPhrases = typingPhrasePool.shuffled().take(DEFAULT_TYPING_PHRASES)
                     _uiState.value = AlarmRingingUiState.TypingMission(
