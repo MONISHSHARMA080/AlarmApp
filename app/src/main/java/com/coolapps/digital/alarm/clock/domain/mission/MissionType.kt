@@ -23,10 +23,7 @@ enum class MissionType {
     TYPING,
     ;
 
-    fun resolveConcrete(
-        includeShake: Boolean = true,
-        random: Random = Random.Default,
-    ): MissionType {
+    fun resolveConcrete(includeShake: Boolean = true, random: Random = Random.Default): MissionType {
         if (this != RANDOM) return this
         val pool = if (includeShake) CONCRETE_MISSIONS else NON_SHAKE_MISSIONS
         return pool[random.nextInt(pool.size)]

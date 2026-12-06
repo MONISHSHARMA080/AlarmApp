@@ -477,11 +477,7 @@ private fun RandomMissionHeroRow(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RandomMissionHeroBadge(
-    mission: AlarmMission,
-    isSelected: Boolean,
-    modifier: Modifier = Modifier,
-) {
+private fun RandomMissionHeroBadge(mission: AlarmMission, isSelected: Boolean, modifier: Modifier = Modifier) {
     val backdropScale by animateFloatAsState(
         targetValue = if (isSelected) HERO_BACKDROP_SELECTED_SCALE else 1f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
@@ -523,10 +519,7 @@ private fun RandomMissionHeroBadge(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RandomMissionCheckBadge(
-    isSelected: Boolean,
-    modifier: Modifier = Modifier,
-) {
+private fun RandomMissionCheckBadge(isSelected: Boolean, modifier: Modifier = Modifier) {
     AnimatedVisibility(
         visible = isSelected,
         enter = scaleIn(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) +

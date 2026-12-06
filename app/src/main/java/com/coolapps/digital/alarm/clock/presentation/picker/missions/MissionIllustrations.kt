@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +71,7 @@ fun AlarmMission.expressiveBackdropShape(): Shape = when (this) {
 }
 
 @Composable
+@ReadOnlyComposable
 fun AlarmMission.expressiveAccentContainerColor(): Color = when (this) {
     AlarmMission.RANDOM,
     AlarmMission.SHAKE,
@@ -745,11 +747,11 @@ private fun PushUpsMissionIllustration(
 		val uy = bodyDy / bodyLen
 		val headCenter = Offset(
 			x = shoulder.x + ux * 10.dp.toPx(),
-			y = shoulder.y + uy * 10.dp.toPx()
+			y = shoulder.y + uy * 10.dp.toPx() - 2.dp.toPx()
 		)
 
-		val sparkAlpha = ((1f - bend) * 0.8f).coerceIn(0f, 1f)
-		if (sparkAlpha > 0.15f) {
+		val sparkAlpha = (1f - bend).coerceIn(0f, 1f) * 0.7f
+		if (sparkAlpha > 0.08f) {
 			val sparkTop = shoulder.y - 12.dp.toPx() - (1f - bend) * 3.dp.toPx()
 			val chevron = Path().apply {
 				moveTo(shoulder.x - 6.dp.toPx(), sparkTop + 4.dp.toPx())
@@ -797,10 +799,7 @@ private fun PushUpsMissionIllustration(
 private val RANDOM_ICON_SIZE = 34.dp
 
 @Composable
-private fun RandomMissionIllustration(
-    isSelected: Boolean,
-    modifier: Modifier = Modifier,
-) {
+private fun RandomMissionIllustration(isSelected: Boolean, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "random_mission")
     val tilt by transition.animateFloat(
         initialValue = -8f,

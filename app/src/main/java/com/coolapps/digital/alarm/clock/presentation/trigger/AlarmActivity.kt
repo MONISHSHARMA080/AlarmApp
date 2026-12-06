@@ -102,9 +102,9 @@ class AlarmActivity : ComponentActivity() {
                 AlarmRingingContent(
                     uiState = uiState,
                     onStopNormalAlarm = viewModel::onStopNormalAlarm,
-                    onMathInputChanged = viewModel::onMathInputChanged,
+                    onMathInputChange = viewModel::onMathInputChanged,
                     onMathSubmit = viewModel::onMathSubmit,
-                    onTypingInputChanged = viewModel::onTypingInputChanged,
+                    onTypingInputChange = viewModel::onTypingInputChanged,
                 )
 			}
 		}
@@ -155,9 +155,9 @@ class AlarmActivity : ComponentActivity() {
 private fun AlarmRingingContent(
     uiState: AlarmRingingUiState,
     onStopNormalAlarm: () -> Unit,
-    onMathInputChanged: (String) -> Unit,
+    onMathInputChange: (String) -> Unit,
     onMathSubmit: () -> Unit,
-    onTypingInputChanged: (String) -> Unit,
+    onTypingInputChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -186,19 +186,23 @@ private fun AlarmRingingContent(
             AlarmRingingUiState.Loading,
             AlarmRingingUiState.Dismissed,
             -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
+
             is AlarmRingingUiState.NormalRinging -> TimeDisplay(
                 onFinish = onStopNormalAlarm,
                 message = state.message,
             )
+
             is AlarmRingingUiState.ShakeMission -> ShakeMissionScreen(state = state)
+
             is AlarmRingingUiState.MathMission -> MathMissionScreen(
                 state = state,
-                onInputChange = onMathInputChanged,
+                onInputChange = onMathInputChange,
                 onSubmit = onMathSubmit,
             )
+
             is AlarmRingingUiState.TypingMission -> TypingMissionScreen(
                 state = state,
-                onInputChanged = onTypingInputChanged,
+                onInputChanged = onTypingInputChange,
             )
         }
     }
