@@ -99,21 +99,13 @@ class AlarmActivity : ComponentActivity() {
 					if (uiState is AlarmRingingUiState.Dismissed) stopAlarmAndFinish()
 				}
 				BackHandler(enabled = true) {}
-				when (val state = uiState) {
-					AlarmRingingUiState.Loading,
-					AlarmRingingUiState.Dismissed -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
-					is AlarmRingingUiState.NormalRinging -> TimeDisplay(onFinish = viewModel::onStopNormalAlarm, message = state.message)
-					is AlarmRingingUiState.ShakeMission -> ShakeMissionScreen(state = state)
-					is AlarmRingingUiState.MathMission -> MathMissionScreen(
-						state = state,
-                        onInputChange = viewModel::onMathInputChanged,
-						onSubmit = viewModel::onMathSubmit,
-					)
-					is AlarmRingingUiState.TypingMission -> TypingMissionScreen(
-						state = state,
-						onInputChanged = viewModel::onTypingInputChanged,
-					)
-				}
+                AlarmRingingContent(
+                    uiState = uiState,
+                    onStopNormalAlarm = viewModel::onStopNormalAlarm,
+                    onMathInputChanged = viewModel::onMathInputChanged,
+                    onMathSubmit = viewModel::onMathSubmit,
+                    onTypingInputChanged = viewModel::onTypingInputChanged,
+                )
 			}
 		}
 	}
@@ -155,6 +147,60 @@ class AlarmActivity : ComponentActivity() {
         )
         setShowWhenLocked(true)
         setTurnScreenOn(true)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AlarmRingingContent(
+    uiState: AlarmRingingUiState,
+    onStopNormalAlarm: () -> Unit,
+    onMathInputChanged: (String) -> Unit,
+    onMathSubmit: () -> Unit,
+    onTypingInputChanged: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+
+    AnimatedContent(
+        targetState = uiState,
+        contentKey = { it::class },
+        transitionSpec = {
+            if (targetState is AlarmRingingUiState.Dismissed) {
+                fadeIn(animationSpec = fastEffectsSpec) togetherWith
+                    fadeOut(animationSpec = fastEffectsSpec)
+            } else {
+                val enter = fadeIn(animationSpec = effectsSpec) + scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = spatialSpec,
+                )
+                enter togetherWith fadeOut(animationSpec = fastEffectsSpec)
+            }
+        },
+        label = "alarm_ringing_state_transition",
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+    ) { state ->
+        when (state) {
+            AlarmRingingUiState.Loading,
+            AlarmRingingUiState.Dismissed,
+            -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
+            is AlarmRingingUiState.NormalRinging -> TimeDisplay(
+                onFinish = onStopNormalAlarm,
+                message = state.message,
+            )
+            is AlarmRingingUiState.ShakeMission -> ShakeMissionScreen(state = state)
+            is AlarmRingingUiState.MathMission -> MathMissionScreen(
+                state = state,
+                onInputChange = onMathInputChanged,
+                onSubmit = onMathSubmit,
+            )
+            is AlarmRingingUiState.TypingMission -> TypingMissionScreen(
+                state = state,
+                onInputChanged = onTypingInputChanged,
+            )
+        }
     }
 }
 

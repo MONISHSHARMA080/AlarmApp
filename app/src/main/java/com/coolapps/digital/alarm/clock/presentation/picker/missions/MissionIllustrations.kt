@@ -27,7 +27,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,6 +60,7 @@ import kotlin.math.sin
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AlarmMission.expressiveBackdropShape(): Shape = when (this) {
+    AlarmMission.RANDOM -> MaterialShapes.Cookie9Sided.toShape()
 	AlarmMission.SHAKE -> MaterialShapes.SoftBurst.toShape()
 	AlarmMission.TYPING -> MaterialShapes.Clover4Leaf.toShape()
 	AlarmMission.MATH -> MaterialShapes.Cookie6Sided.toShape()
@@ -67,7 +71,10 @@ fun AlarmMission.expressiveBackdropShape(): Shape = when (this) {
 
 @Composable
 fun AlarmMission.expressiveAccentContainerColor(): Color = when (this) {
-	AlarmMission.SHAKE, AlarmMission.STEPS -> MaterialTheme.colorScheme.primaryContainer
+    AlarmMission.RANDOM,
+    AlarmMission.SHAKE,
+    AlarmMission.STEPS,
+    -> MaterialTheme.colorScheme.primaryContainer
 	AlarmMission.TYPING, AlarmMission.ITEM_HUNT -> MaterialTheme.colorScheme.secondaryContainer
 	AlarmMission.MATH, AlarmMission.PUSH_UPS -> MaterialTheme.colorScheme.tertiaryContainer
 }
@@ -79,6 +86,7 @@ fun MissionIllustration(
 	modifier: Modifier = Modifier
 ) {
 	when (mission) {
+        AlarmMission.RANDOM -> RandomMissionIllustration(isSelected = isSelected, modifier = modifier)
 		AlarmMission.SHAKE -> ShakeMissionIllustration(isSelected = isSelected, modifier = modifier)
 		AlarmMission.TYPING -> TypingMissionIllustration(isSelected = isSelected, modifier = modifier)
 		AlarmMission.MATH -> MathMissionIllustration(isSelected = isSelected, modifier = modifier)
@@ -737,11 +745,11 @@ private fun PushUpsMissionIllustration(
 		val uy = bodyDy / bodyLen
 		val headCenter = Offset(
 			x = shoulder.x + ux * 10.dp.toPx(),
-			y = shoulder.y + uy * 10.dp.toPx() - 2.dp.toPx()
+			y = shoulder.y + uy * 10.dp.toPx()
 		)
 
-		val sparkAlpha = (1f - bend).coerceIn(0f, 1f) * 0.7f
-		if (sparkAlpha > 0.08f) {
+		val sparkAlpha = ((1f - bend) * 0.8f).coerceIn(0f, 1f)
+		if (sparkAlpha > 0.15f) {
 			val sparkTop = shoulder.y - 12.dp.toPx() - (1f - bend) * 3.dp.toPx()
 			val chevron = Path().apply {
 				moveTo(shoulder.x - 6.dp.toPx(), sparkTop + 4.dp.toPx())
@@ -784,4 +792,44 @@ private fun PushUpsMissionIllustration(
 			center = headCenter
 		)
 	}
+}
+
+private val RANDOM_ICON_SIZE = 34.dp
+
+@Composable
+private fun RandomMissionIllustration(
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "random_mission")
+    val tilt by transition.animateFloat(
+        initialValue = -8f,
+        targetValue = 8f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "random_tilt",
+    )
+    val iconColor = if (isSelected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Shuffle,
+            contentDescription = null,
+            tint = iconColor,
+            modifier = Modifier
+                .size(RANDOM_ICON_SIZE)
+                .graphicsLayer {
+                    rotationZ = if (isSelected) tilt else 0f
+                },
+        )
+    }
 }

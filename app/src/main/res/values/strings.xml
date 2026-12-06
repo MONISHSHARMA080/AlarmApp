@@ -138,6 +138,8 @@
     <string name="alarm_missions_select_button">Select</string>
     <string name="alarm_missions_select_mission">Select %1$s</string>
     <string name="alarm_missions_back_desc">Back</string>
+    <string name="mission_random_title">Random</string>
+    <string name="mission_random_desc">Surprise yourself with a different wake-up challenge each time</string>
     <string name="mission_shake_title">Shake</string>
     <string name="mission_shake_desc">Shake your phone until the wake-up bar fills up</string>
     <string name="mission_typing_title">Typing</string>

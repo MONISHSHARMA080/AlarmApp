@@ -323,23 +323,233 @@ fun AlarmMissionListScreen(
 					}
 				}
 
-				items(
-					items = AlarmMission.entries,
-					key = { it.id }
-				) { mission ->
-					val isSelected = selectedMission == mission
-					MissionCard(
-						mission = mission,
-						isSelected = isSelected,
-						onClick = {
-							view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-							selectedMission = if (selectedMission == mission) null else mission
-						}
-					)
-				}
+                item(
+                    key = AlarmMission.RANDOM.id,
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    val isRandomSelected = selectedMission == AlarmMission.RANDOM
+                    RandomMissionHeroCard(
+                        mission = AlarmMission.RANDOM,
+                        isSelected = isRandomSelected,
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            selectedMission = if (isRandomSelected) null else AlarmMission.RANDOM
+                        },
+                    )
+                }
+
+                items(
+                    items = GRID_MISSIONS,
+                    key = { it.id },
+                ) { mission ->
+                    val isSelected = selectedMission == mission
+                    MissionCard(
+                        mission = mission,
+                        isSelected = isSelected,
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            selectedMission = if (selectedMission == mission) null else mission
+                        },
+                    )
+                }
 			}
 		}
 	}
+}
+
+private val GRID_MISSIONS: List<AlarmMission> =
+    AlarmMission.entries.filter { it != AlarmMission.RANDOM }
+
+private val HERO_CORNER_PRESSED = 16.dp
+private val HERO_CORNER_SELECTED = 32.dp
+private val HERO_CORNER_DEFAULT = 24.dp
+private val HERO_CONTENT_SPACING = 16.dp
+private val HERO_HORIZONTAL_PADDING = 16.dp
+private val HERO_VERTICAL_PADDING = 14.dp
+private val HERO_ICON_CONTAINER_SIZE = 64.dp
+private val HERO_BACKDROP_SIZE = 60.dp
+private val HERO_CHECK_BADGE_SIZE = 30.dp
+private val HERO_CHECK_ICON_SIZE = 16.dp
+private const val HERO_PRESSED_SCALE = 0.98f
+private const val HERO_BACKDROP_SELECTED_SCALE = 1.08f
+private const val HERO_BACKDROP_SELECTED_ROTATION = 12f
+private const val HERO_ACCENT_UNSELECTED_ALPHA = 0.72f
+private const val HERO_DESC_ALPHA = 0.78f
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RandomMissionHeroCard(
+    mission: AlarmMission,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val cornerRadius by animateDpAsState(
+        targetValue = when {
+            isPressed -> HERO_CORNER_PRESSED
+            isSelected -> HERO_CORNER_SELECTED
+            else -> HERO_CORNER_DEFAULT
+        },
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "randomHeroCorner",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) HERO_PRESSED_SCALE else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "randomHeroScale",
+    )
+    val colors = MaterialTheme.colorScheme
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "randomHeroContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "randomHeroContent",
+    )
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(cornerRadius),
+        color = containerColor,
+        contentColor = contentColor,
+        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                selected = isSelected
+                role = Role.RadioButton
+            }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+    ) {
+        RandomMissionHeroRow(mission = mission, isSelected = isSelected, contentColor = contentColor)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RandomMissionHeroRow(
+    mission: AlarmMission,
+    isSelected: Boolean,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = HERO_HORIZONTAL_PADDING, vertical = HERO_VERTICAL_PADDING),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(HERO_CONTENT_SPACING),
+    ) {
+        RandomMissionHeroBadge(mission = mission, isSelected = isSelected)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(mission.titleRes),
+                style = if (isSelected) {
+                    MaterialTheme.typography.titleMediumEmphasized
+                } else {
+                    MaterialTheme.typography.titleMedium
+                },
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stringResource(mission.descriptionRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = contentColor.copy(alpha = HERO_DESC_ALPHA),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        RandomMissionCheckBadge(isSelected = isSelected)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RandomMissionHeroBadge(
+    mission: AlarmMission,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val backdropScale by animateFloatAsState(
+        targetValue = if (isSelected) HERO_BACKDROP_SELECTED_SCALE else 1f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "randomHeroBackdropScale",
+    )
+    val backdropRotation by animateFloatAsState(
+        targetValue = if (isSelected) HERO_BACKDROP_SELECTED_ROTATION else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "randomHeroBackdropRotation",
+    )
+    val baseAccentColor = mission.expressiveAccentContainerColor()
+    val accentBackdropColor by animateColorAsState(
+        targetValue = if (isSelected) baseAccentColor else baseAccentColor.copy(alpha = HERO_ACCENT_UNSELECTED_ALPHA),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "randomHeroAccentColor",
+    )
+
+    Box(
+        modifier = modifier.size(HERO_ICON_CONTAINER_SIZE),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(HERO_BACKDROP_SIZE)
+                .graphicsLayer {
+                    scaleX = backdropScale
+                    scaleY = backdropScale
+                    rotationZ = backdropRotation
+                }
+                .background(accentBackdropColor, mission.expressiveBackdropShape()),
+        )
+        MissionIllustration(
+            mission = mission,
+            isSelected = isSelected,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RandomMissionCheckBadge(
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = isSelected,
+        enter = scaleIn(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) +
+            fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+        exit = scaleOut(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) +
+            fadeOut(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+        modifier = modifier,
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = MaterialShapes.Cookie9Sided.toShape(),
+            modifier = Modifier.size(HERO_CHECK_BADGE_SIZE),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(HERO_CHECK_ICON_SIZE),
+                )
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

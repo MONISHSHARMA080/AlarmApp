@@ -10,6 +10,12 @@ enum class AlarmMission(
 	@param:StringRes val titleRes: Int,
 	@param:StringRes val descriptionRes: Int
 ) {
+    RANDOM(
+        id = "random",
+        analyticsName = "Random",
+        titleRes = R.string.mission_random_title,
+        descriptionRes = R.string.mission_random_desc,
+    ),
 	SHAKE(
 		id = "shake",
 		analyticsName = "Shake",
@@ -48,6 +54,7 @@ enum class AlarmMission(
 	);
 
 	fun toMissionType(): MissionType? = when (this) {
+        RANDOM -> MissionType.RANDOM
 		SHAKE -> MissionType.SHAKE
 		TYPING -> MissionType.TYPING
 		MATH -> MissionType.MATH
@@ -56,6 +63,7 @@ enum class AlarmMission(
 
 	companion object {
 		fun fromType(type: MissionType): AlarmMission = when (type) {
+            MissionType.RANDOM -> RANDOM
 			MissionType.SHAKE -> SHAKE
 			MissionType.MATH -> MATH
 			MissionType.TYPING -> TYPING
